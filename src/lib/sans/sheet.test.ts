@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { auditFromDrawing } from "../cad/audit-from-drawing";
-import type { DrawingExtract, GeomEntity } from "../cad/extract";
+import { auditFromDrawing } from "../pdf/audit-from-drawing";
+import type { DrawingExtract, GeomEntity } from "../pdf/types";
 import { thinFloorplanPdf } from "../pdf/fixture";
 import { extractPdf } from "../pdf/extract";
 import {

@@ -141,3 +141,44 @@
   --input: oklch(0.72 0 0);
   --ring: oklch(0.72 0 0);
 }
+
+.workspace {
+  --background: #ededea;
+  --primary: #ab401d;
+  --muted-foreground: #63635e;
+  --ring: var(--primary);
+  --radius: 0.38rem;
+  letter-spacing: -.01em;
+}
+.dark .workspace {
+  --background: #161615;
+  --card: #1e1e1d;
+  --foreground: #f5f4f1;
+  --muted: #2c2c2a;
+  --muted-foreground: #adada7;
+  --secondary: #31312f;
+  --primary: #ff9669;
+  --primary-foreground: #241404;
+  --border: #363633;
+  --input: #565652;
+}
+.workspace :is(button, select):enabled { cursor: pointer; }
+.workspace :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.workspace button {
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease, transform 120ms cubic-bezier(.23,1,.32,1);
+}
+.workspace button:active:enabled:not([aria-pressed], .sample-row) { transform: scale(.98); }
+.workspace button[data-slot=button] { font-size: 13px; }
+.workspace dialog {
+  transition: opacity 150ms ease, transform 150ms cubic-bezier(.23,1,.32,1);
+}
+@starting-style {
+  .workspace dialog[open] { opacity: 0; transform: scale(.985) translateY(3px); }
+}
+.plan-board {
+  background-image: radial-gradient(color-mix(in srgb, var(--foreground) 12%, transparent) .75px, transparent 1px);
+  background-size: 20px 20px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace * { transition: none !important; animation: none !important; }
+}

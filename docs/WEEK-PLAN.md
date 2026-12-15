@@ -24,7 +24,7 @@ When the window schedule prints overall sizes, XA 4.4.4 measures glazed area ÷ 
 
 ### 2. Write where the note-sniffers lie — done
 
-Ran Marine Drive and Hartley as plotted PDFs (`marine-drive.pdf`, `hartley-test2.pdf`) plus the DXF fixtures and the notes PDF. PDF and DXF rows matched. Findings are in **Sniffer log**.
+Ran Marine Drive and Hartley as plotted PDFs (`marine-drive.pdf`, `hartley-test2.pdf`) and the notes PDF. Findings are in **Sniffer log**.
 
 ### 3. Make one more check real — done
 
@@ -37,12 +37,12 @@ The engine now reads riser and going in millimetres (≤200 mm riser, ≥250 mm 
 - Scanned raster PDFs
 - Measuring glazing from anonymous wall paths or CAD pane geometry
 - Rewriting the drawing
-- Cadcraft, PostHog, DWG/DXF in the UI
+- Cadcraft, PostHog, non-PDF uploads
 - Naming the SANS clause on every row (closed PR #13)
 
 ## Sniffer log
 
-Taken after item 1, before item 3, from the plotted PDFs. Same rows on the DXF fixtures.
+Taken after item 1, before item 3, from the plotted PDFs.
 
 How to read the **kind** column: **numbers** means the engine parsed a value; **sniff** means it only looked for a word or phrase.
 

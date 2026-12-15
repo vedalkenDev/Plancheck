@@ -19,6 +19,16 @@ export const sampleDrawings: SampleDrawing[] = [
     href: "/samples/marine-drive-set.pdf",
   },
   {
+    id: "courtyard-set",
+    label: "Courtyard house (two flights)",
+    href: "/samples/courtyard-set.pdf",
+  },
+  {
+    id: "revision-set",
+    label: "Office (conflicting revisions)",
+    href: "/samples/revision-set.pdf",
+  },
+  {
     id: "window-panes-notes",
     label: "Window panes (notes)",
     href: "/samples/window-panes-notes.pdf",

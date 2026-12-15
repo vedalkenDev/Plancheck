@@ -7,11 +7,13 @@
     "build": "next build",
     "start": "next start --port 43173 --hostname 127.0.0.1",
     "lint": "eslint",
-    "test": "tsx --test src/lib/auth/allowlist.test.ts src/lib/cad/audit-from-drawing.test.ts src/lib/cad/camera.test.ts src/lib/cad/dwg-to-dxf.test.ts src/lib/cad/extract.test.ts src/lib/cad/preview.test.ts src/lib/cad/stamp.test.ts src/lib/checklist.test.ts src/components/scanner/model.test.ts src/lib/pdf/extract.test.ts src/lib/pdf/ocr.test.ts src/lib/pdf/space.test.ts src/lib/sans/fenestration.test.ts src/lib/sans/occupancy.test.ts src/lib/sans/sheet.test.ts src/lib/sans/stairs.test.ts src/lib/sans/windows.test.ts"
+    "test": "tsx --test \"src/**/*.test.ts\"",
+    "test:browser": "node scripts/review-smoke.mjs",
+    "benchmark:pdf": "tsx scripts/benchmark-pdf.ts"
   },
   "dependencies": {
-    "@mlightcad/libredwg-web": "^0.7.14",
     "@napi-rs/canvas": "^1.1.0",
+    "@pdf-lib/fontkit": "^1.1.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.117.2",
     "class-variance-authority": "^0.7.1",
@@ -33,8 +35,10 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "^0.28.2",
     "eslint": "^9",
     "eslint-config-next": "16.3.4",
+    "playwright-core": "^1.66.0",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.23.13",
     "typescript": "^5"

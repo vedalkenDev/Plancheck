@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import type { GeomEntity } from "@/lib/cad/extract";
-import { geometryBounds } from "@/lib/cad/preview";
+import type { GeomEntity } from "@/lib/pdf/types";
+import { geometryBounds } from "@/lib/pdf/geometry";
 import { extractPdf } from "./extract";
 import { cardsFromAudit, layoutNoteCards, rectsOverlap, type NoteCard } from "./space";
 

@@ -1,6 +1,7 @@
+import { observationText, sourceLabel, sourcePages } from "@/lib/checklist";
 import type { AuditSample } from "@/data/types";
-import type { GeomEntity } from "@/lib/cad/extract";
-import { geometryBounds } from "@/lib/cad/preview";
+import type { GeomEntity } from "@/lib/pdf/types";
+import { geometryBounds } from "@/lib/pdf/geometry";
 
 export type PageBox = {
   width: number;
@@ -18,6 +19,7 @@ export type NoteCard = {
   id: string;
   title: string;
   body: string;
+  pages?: number[];
   minW: number;
   minH: number;
 };
@@ -92,7 +94,12 @@ export function cardsFromAudit(audit: AuditSample): NoteCard[] {
     ...audit.failed.map((row) => ({
       id: row.id,
       title: `SANS ${row.part}  ${row.check}`,
-      body: `${row.detail}\n${row.adjust}`,
+      pages: sourcePages(row),
+      body: [
+        sourceLabel(row), row.detail,
+        ...(row.observations ?? []).filter((item) => item.calculated).map(observationText),
+        row.adjust,
+      ].filter(Boolean).join("\n"),
       minW: 200,
       minH: 80,
     })),
@@ -168,15 +175,13 @@ function occupyPage(
       entity.width && entity.width > 0
         ? entity.width
         : Math.max(height, entity.value.length * height * 0.55);
-    const top = entity.valign === "top" ? entity.p.y : entity.p.y + height;
-    const bottom = top - height;
     markRect(
       grid,
       cols,
       rows,
       cellW,
       cellH,
-      { x: entity.p.x, y: bottom, w: width, h: height },
+      { x: entity.p.x, y: entity.p.y, w: width, h: height },
       TEXT_PAD,
     );
   }

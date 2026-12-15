@@ -9,6 +9,7 @@ export type PdfGlyph = {
 };
 
 export type PdfLine = {
+  confidence?: number;
   value: string;
   x: number;
   y: number;

@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { ChangeList, FailedList, PassedList, REVIEW_TABS, type ReviewTab } from "@/components/check-panels";
+import { EvidenceContext } from "./FindingEvidence";
+import { useContext, useState } from "react";
+import { ChangeList, FailedList, PassedList, ReviewList, REVIEW_TABS, type ReviewTab } from "@/components/check-panels";
 import type { AuditSample } from "@/data/types";
 import { cn } from "cn";
 
@@ -12,6 +13,7 @@ type ReviewDockProps = {
 };
 
 export function ReviewDock({ audit, done, setDone }: ReviewDockProps) {
+  const viewer = useContext(EvidenceContext);
   const [hover, setHover] = useState<ReviewTab | null>(null);
   const [pinned, setPinned] = useState<ReviewTab | null>(null);
   const shown = hover ?? pinned;
@@ -27,6 +29,9 @@ export function ReviewDock({ audit, done, setDone }: ReviewDockProps) {
     }
     if (id === "failed") {
       return audit.failed.length;
+    }
+    if (id === "review") {
+      return (audit.review?.length ?? 0) + (audit.warnings?.length ?? 0);
     }
     return remaining;
   }
@@ -45,13 +50,23 @@ export function ReviewDock({ audit, done, setDone }: ReviewDockProps) {
               <span className="text-xs text-muted-foreground">{remaining} left</span>
             ) : null}
           </header>
-          <div className="min-h-0 flex-1 overflow-auto px-4">
-            {tab.id === "passed" ? <PassedList rows={audit.passed} /> : null}
-            {tab.id === "failed" ? <FailedList rows={audit.failed} /> : null}
-            {tab.id === "changes" ? (
-              <ChangeList rows={audit.failed} done={done} setDone={setDone} />
-            ) : null}
-          </div>
+          <EvidenceContext.Provider value={viewer && {
+            selected: viewer.selected,
+            select(item, group) {
+              viewer.select(item, group);
+              setHover(null);
+              setPinned(null);
+            },
+          }}>
+            <div className="min-h-0 flex-1 overflow-auto px-4">
+              {tab.id === "passed" ? <PassedList rows={audit.passed} /> : null}
+              {tab.id === "review" ? <ReviewList audit={audit} /> : null}
+              {tab.id === "failed" ? <FailedList rows={audit.failed} /> : null}
+              {tab.id === "changes" ? (
+                <ChangeList rows={audit.failed} done={done} setDone={setDone} />
+              ) : null}
+            </div>
+          </EvidenceContext.Provider>
         </aside>
       ) : null}
       <div className="flex w-14 shrink-0 flex-col gap-1 border-l bg-background/95 p-1.5 backdrop-blur">

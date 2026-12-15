@@ -1,31 +1,26 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, FileUp, Maximize2, Minimize2, X } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ChangeList, ReviewTitle } from "@/components/check-panels";
-import { DrawingPreview } from "@/components/DrawingPreview";
+import { ChevronLeft, ChevronRight, History, BookOpen, Maximize2, ArrowLeft, Save, GitCompare, Download, ChevronDown, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { EvidenceContext } from "./FindingEvidence";
+import { DrawingStart } from "./DrawingStart";
+import { Findings } from "./Findings";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "./ui/dropdown-menu";
 import { PdfPageView } from "@/components/PdfPageView";
 import { ReviewDock } from "@/components/ReviewDock";
 import { SansBook } from "@/components/SansBook";
 import { ScanLoader } from "@/components/scanner/figure";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import type { AuditSample, SampleDrawing } from "@/data/types";
-import { auditFromDrawing, stampAudit } from "@/lib/cad";
-import type { DrawingExtract } from "@/lib/cad/extract";
-import { DISCLAIMER, ENGINE_NOTE, auditToReport, downloadBlob } from "@/lib/checklist";
+import type { CheckEvidence, AuditSample, SampleDrawing } from "@/data/types";
+import { auditFromDrawing } from "@/lib/pdf/audit-from-drawing";
+import type { DrawingExtract } from "@/lib/pdf/types";
+import { auditToReport, downloadBlob } from "@/lib/checklist";
 import { extractPdf, type ExtractProgress } from "@/lib/pdf/extract";
+
+import { compare, restoreProgress, type Snapshot, type Comparison } from "@/lib/revisions";
+import { deleteDrawing, listHistory, readDrawing, saveDrawing, updateProgress, type Entry, type Drawing, type HistoryItem } from "@/lib/history";
+import { auditPdf } from "@/lib/pdf/report";
 import { stampPdf } from "@/lib/pdf/stamp";
 
 type PlancheckAppProps = {
@@ -35,18 +30,12 @@ type PlancheckAppProps = {
 
 const DRAWING_NAME = /\.pdf$/i;
 const MAX_BYTES = 40 * 1024 * 1024;
-const MIN_SPIN_MS = 700;
 
-async function readPdf(
-  filename: string,
-  bytes: ArrayBuffer,
-  onProgress?: (info: ExtractProgress) => void,
-) {
-  return {
-    drawing: await extractPdf(filename, bytes, { onProgress }),
-    pdfBytes: bytes.slice(0),
-  };
-}
+
+type LoadedPdf = Drawing & Snapshot & {
+  entry?: Entry;
+  previous?: Snapshot & { id?: string };
+};
 
 function etaText(progress: ExtractProgress | null) {
   const startedAt = progress?.startedAt ?? 0;
@@ -63,33 +52,97 @@ function etaText(progress: ExtractProgress | null) {
   return `About ${minutes} min left`;
 }
 
-function howLabel(row: { clause?: string; how?: string }) {
-  const clause = row.clause ?? "SANS 10400";
-  return row.how === "measured" ? `${clause} · measured` : `${clause} · notes`;
-}
-
 export function PlancheckApp({ samples, userEmail }: PlancheckAppProps) {
-  const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
-  const [extract, setExtract] = useState<DrawingExtract | null>(null);
-  const [drawingName, setDrawingName] = useState("drawing");
+  const [viewed, setViewed] = useState<LoadedPdf | null>(null);
+  const [selection, setSelection] = useState<{ selected: CheckEvidence; group: CheckEvidence[] } | null>(null);
   const [sheetIndex, setSheetIndex] = useState(0);
-  const [pdfBytes, setPdfBytes] = useState<ArrayBuffer | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const [progress, setProgress] = useState<ExtractProgress | null>(null);
-  const [done, setDone] = useState<Record<string, boolean>>({});
+  const [done, setTicks] = useState<Record<string, boolean>>({});
   const runId = useRef(0);
 
+  const [history, setHistory] = useState<HistoryItem[] | null>(null);
+  const [saving, setSaving] = useState(false);
+  const revisionRef = useRef<HTMLInputElement>(null);
+  const writes = useRef(Promise.resolve());
+  const comparison = useMemo(() => viewed?.previous ? compare(viewed.previous, viewed) : undefined, [viewed]);
+
+  function setDone(ticks: Record<string, boolean>) {
+    setTicks(ticks);
+    if (!viewed?.entry) return;
+    const entry = { ...viewed.entry, audit: viewed.audit, done: ticks };
+    const id = runId.current;
+    writes.current = writes.current.then(async () => {
+      if (!await updateProgress(userEmail, entry)) throw new Error();
+    }).catch(() => {
+      if (id === runId.current) {
+        setViewed(current => current && { ...current, entry: undefined });
+        setError("Progress could not be saved. Save a new copy to keep these changes.");
+      }
+    });
+  }
+
+  async function manage(action: () => Promise<void>) {
+    setError(null);
+    setSaving(true);
+    try {
+      await writes.current;
+      await action();
+    } catch {
+      setError("Device storage unavailable. Check browser permissions and free space.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function save() {
+    if (!viewed) return;
+    const { audit, sheets, previous, pdfBytes, extract } = viewed;
+    const entry = { id: crypto.randomUUID(), previousId: previous?.id, audit, sheets, saved: Date.now(), done };
+    await saveDrawing(userEmail, entry, { pdfBytes, extract });
+    setViewed({ ...viewed, entry });
+    setHistory(null);
+  }
+
+  async function reopen(item: HistoryItem) {
+    const { drawing, entry, previous } = await readDrawing(userEmail, item);
+    if (!drawing || !entry) throw new Error();
+    const audit = auditFromDrawing(entry.audit.label, drawing.extract);
+    reset();
+    setViewed({ ...drawing, audit, sheets: entry.sheets, previous, entry });
+    setTicks(restoreProgress(entry.audit, audit, entry.done));
+  }
+
+  async function remove(entry: HistoryItem) {
+    if (!window.confirm(`Delete ${entry.label} and its review progress from this device?`)) return;
+    await deleteDrawing(userEmail, entry.id);
+    if (viewed?.entry?.id === entry.id) reset();
+    else if (viewed?.previous?.id === entry.id) setViewed({ ...viewed, previous: undefined });
+    setHistory(history?.filter(item => item.id !== entry.id) ?? []);
+  }
+
   function resetChecks() {
-    setDone({});
+    setSelection(null);
+    setTicks({});
+    setHistory(null);
+  }
+
+  function select(item: CheckEvidence | null, group: CheckEvidence[] = []) {
+    setSelection(item ? { selected: item, group } : null);
+    if (item?.page) setSheetIndex(item.page - 1);
+  }
+
+  function changeSheet(index: number) {
+    setSelection(null);
+    setSheetIndex(index);
   }
 
   function reset() {
     runId.current += 1;
-    setExtract(null);
+    setViewed(null);
     setSheetIndex(0);
-    setPdfBytes(null);
     setError(null);
     setReading(false);
     setProgress(null);
@@ -99,7 +152,8 @@ export function PlancheckApp({ samples, userEmail }: PlancheckAppProps) {
     }
   }
 
-  async function inspect(file: File) {
+  async function onFile(file: File | undefined, revision = false) {
+    if (!file) return;
     if (!DRAWING_NAME.test(file.name)) {
       setError("Please choose a PDF.");
       return;
@@ -108,97 +162,41 @@ export function PlancheckApp({ samples, userEmail }: PlancheckAppProps) {
       setError("That drawing is too large to read here. Try a smaller file.");
       return;
     }
-
-    const id = runId.current + 1;
-    runId.current = id;
-    setError(null);
-    setReading(true);
-    setProgress({ page: 0, total: 0 });
-    setSheetIndex(0);
-    resetChecks();
-
-    try {
-      const [bytes] = await Promise.all([
-        file.arrayBuffer(),
-        new Promise<void>((resolve) => {
-          setTimeout(resolve, MIN_SPIN_MS);
-        }),
-      ]);
-      if (runId.current !== id) {
-        return;
-      }
-      const { drawing, pdfBytes: nextPdf } = await readPdf(file.name, bytes, (info) => {
-        if (runId.current === id) {
-          setProgress(info);
-        }
-      });
-      if (runId.current !== id) {
-        return;
-      }
-      setDrawingName(file.name);
-      setExtract(drawing);
-      setPdfBytes(nextPdf);
-    } catch {
-      if (runId.current !== id) {
-        return;
-      }
-      setError("The PDF could not be read. Plot a vector PDF from CAD and try again.");
-      setExtract(null);
-      setPdfBytes(null);
-    } finally {
-      if (runId.current === id) {
-        setReading(false);
-        setProgress(null);
-      }
-    }
-  }
-
-  async function onFile(file: File | undefined) {
-    if (!file) {
-      return;
-    }
-    await inspect(file);
+    await openPdf(file.name, () => file.arrayBuffer(), revision);
   }
 
   async function loadSample(sample: SampleDrawing) {
-    const id = runId.current + 1;
-    runId.current = id;
+    await openPdf(sample.label, async () => {
+      const response = await fetch(sample.href);
+      if (!response.ok) throw new Error("The sample drawing could not be loaded.");
+      return response.arrayBuffer();
+    });
+  }
+
+  async function openPdf(label: string, load: () => Promise<ArrayBuffer>, revision = false) {
+    const id = ++runId.current;
     setError(null);
     setReading(true);
     setProgress({ page: 0, total: 0 });
-    setSheetIndex(0);
-    resetChecks();
     try {
-      const [response] = await Promise.all([
-        fetch(sample.href),
-        new Promise<void>((resolve) => {
-          setTimeout(resolve, MIN_SPIN_MS);
-        }),
-      ]);
-      if (!response.ok) {
-        throw new Error("sample");
-      }
-      const bytes = await response.arrayBuffer();
-      if (runId.current !== id) {
-        return;
-      }
-      const filename = sample.href.split("/").pop() ?? `${sample.id}.pdf`;
-      const { drawing, pdfBytes: nextPdf } = await readPdf(filename, bytes, (info) => {
-        if (runId.current === id) {
-          setProgress(info);
-        }
+      const pdfBytes = await load();
+      if (runId.current !== id) return;
+      const extract = await extractPdf(label, pdfBytes, {
+        onProgress(info) {
+          if (runId.current === id) setProgress(info);
+        },
       });
-      if (runId.current !== id) {
-        return;
-      }
-      setDrawingName(sample.label);
-      setExtract(drawing);
-      setPdfBytes(nextPdf);
+      if (runId.current !== id) return;
+      const audit = auditFromDrawing(label, extract);
+      const previous = revision && viewed
+        ? { audit: viewed.audit, sheets: viewed.sheets, id: viewed.entry?.id }
+        : undefined;
+      setSheetIndex(0);
+      resetChecks();
+      setViewed({ pdfBytes, extract, audit, sheets: extract.sheets.length, previous });
     } catch {
-      if (runId.current !== id) {
-        return;
-      }
-      setError("The sample drawing could not be loaded.");
+      if (runId.current !== id) return;
+      setError("The PDF could not be opened. Try another PDF or export a fresh copy.");
     } finally {
       if (runId.current === id) {
         setReading(false);
@@ -207,169 +205,127 @@ export function PlancheckApp({ samples, userEmail }: PlancheckAppProps) {
     }
   }
 
-  const audit = useMemo(() => {
-    if (!extract) {
-      return null;
-    }
-    return auditFromDrawing(drawingName, extract);
-  }, [extract, drawingName]);
+  const [panel, setPanel] = useState<"SANS 10400" | "Project history" | "Account" | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const busy = reading || saving;
 
-  const viewed = useMemo(() => {
-    if (!extract || !audit) {
-      return null;
-    }
-    const sheets = extract.sheets.length
-      ? extract.sheets
-      : [
-          {
-            name: "Sheet 1",
-            geometry: extract.geometry,
-            texts: extract.texts,
-            strings: extract.strings,
-            width: extract.pageWidth,
-            height: extract.pageHeight,
-          },
-        ];
-    const index = Math.min(sheetIndex, sheets.length - 1);
-    const sheet = sheets[index];
-    const preview: DrawingExtract = {
-      ...extract,
-      geometry: sheet.geometry,
-      pageWidth: sheet.width ?? extract.pageWidth,
-      pageHeight: sheet.height ?? extract.pageHeight,
-    };
-    return { extract: stampAudit(preview, audit), audit, sheets, index };
-  }, [extract, audit, sheetIndex]);
+  function openPanel(name: NonNullable<typeof panel>) {
+    setPanel(name);
+    dialog.current?.showModal();
+  }
+
+  function canLeave() {
+    return !viewed || viewed.entry || !Object.values(done).some(Boolean) ||
+      window.confirm("Leave this drawing without saving your review ticks?");
+  }
 
   return (
-    <div className="flex min-h-svh flex-col bg-background lg:h-svh lg:overflow-hidden">
-      <header className="flex h-16 shrink-0 items-center justify-between gap-4 border-b px-4 md:px-6">
-        <h1 className="font-heading text-xl font-semibold tracking-tight md:text-2xl">
+    <div className="workspace flex min-h-dvh flex-col bg-background text-foreground">
+      <header className="flex h-15 shrink-0 items-center gap-1 border-b bg-card px-3 sm:gap-2 sm:px-6 lg:px-10">
+        <h1 className="mr-auto flex items-center gap-2 text-[19px] font-semibold tracking-[-.045em]">
+          <svg viewBox="0 0 28 28" className="size-6 text-primary" fill="currentColor" aria-hidden="true">
+            <path d="M1 1h26v14h-4V5H5v18h8v4H1Z"/>
+            <path d="M8 8h12v4H8Zm1 9 3-3 5 5 8-9 3 3-11 12Z"/>
+          </svg>
           Plancheck
         </h1>
-        <div className="flex items-center gap-3">
-          <span className="hidden max-w-56 truncate text-sm text-muted-foreground sm:inline">
-            {userEmail}
-          </span>
-          <form action="/auth/logout" method="post">
-            <Button type="submit" variant="outline" size="sm">
-              Sign out
-            </Button>
-          </form>
-          <ThemeToggle />
-          <a
-            href="https://vedalken.dev"
-            className="text-sm font-medium text-muted-foreground hover:text-foreground"
-          >
-            Vedalken Dev
-          </a>
-        </div>
+        <Button variant="ghost" className="text-muted-foreground" aria-label="Project history" title="Project history" disabled={reading} aria-disabled={busy}
+          onClick={() => {
+            if (busy) return;
+            openPanel("Project history");
+            setHistory(null);
+            void manage(async () => setHistory(await listHistory(userEmail)));
+          }}>
+          <History/><span className="hidden sm:inline">Project history</span>
+        </Button>
+        <Button variant="ghost" className="text-muted-foreground" aria-label="SANS 10400" title="SANS 10400" onClick={() => openPanel("SANS 10400")}>
+          <BookOpen/><span className="hidden sm:inline">SANS 10400</span>
+        </Button>
+        <ThemeToggle className="border-none bg-transparent dark:bg-transparent"/>
+        <Button variant="secondary" size="icon" aria-label="Account" title={userEmail} onClick={() => openPanel("Account")} className="rounded-full uppercase">{userEmail[0]}</Button>
       </header>
-
-      <div className="grid min-h-0 flex-1 lg:grid-cols-3">
-        <section className="flex min-h-[28rem] min-w-0 flex-col border-b p-4 lg:min-h-0 lg:overflow-hidden lg:border-r lg:border-b-0 lg:p-6">
-          <input
-            ref={inputRef}
-            id={inputId}
-            className="sr-only"
-            type="file"
-            accept=".pdf,application/pdf"
-            onChange={(event) => void onFile(event.target.files?.[0])}
-          />
-          {viewed && !reading ? (
-            <DrawingPane
-              extract={viewed.extract}
-              pdfBytes={pdfBytes}
-              label={viewed.audit.label}
-              audit={viewed.audit}
-              sheets={viewed.sheets}
-              sheetIndex={viewed.index}
-              onSheet={(index) => {
-                setSheetIndex(index);
-              }}
-              done={done}
-              setDone={setDone}
-              onReplace={reset}
-            />
-          ) : reading ? (
-            <div
-              className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-border bg-card p-4 text-muted-foreground"
-              aria-busy="true"
-            >
-              <div className="w-full lg:hidden">
-                <ScanLoader />
+      <dialog ref={dialog} className="m-auto max-h-[80dvh] w-[min(34rem,94vw)] rounded-xl border bg-card p-5 text-foreground shadow-xl backdrop:bg-black/55" aria-label={panel ?? undefined}>
+        <header className="mb-4 flex items-center justify-between">
+          <h2 className="text-lg font-semibold">{panel}</h2>
+          <Button size="icon" variant="ghost" onClick={() => dialog.current?.close()} aria-label="Close"><X/></Button>
+        </header>
+        {panel === "Account" && <>
+          <p className="mb-5 wrap-anywhere">{userEmail}</p>
+          <form action="/auth/logout" method="post" className="flex items-center justify-between">
+            <Button type="submit" variant="outline">Sign out</Button>
+            <a href="https://vedalken.dev" className="text-sm text-muted-foreground hover:underline">Vedalken Dev</a>
+          </form>
+        </>}
+        {panel === "SANS 10400" && <SansBook/>}
+        {panel === "Project history" && <>
+          <p className="mb-4 text-xs text-muted-foreground">Saved PDFs and progress remain in this browser after sign-out.</p>
+          {!history ? <p role="status">{saving ? "Loading projects…" : ""}</p> : history.length ? <ul className="divide-y">
+            {history.map(item => (
+              <li key={item.id} className="flex flex-wrap items-center gap-2 py-3">
+                <div className="min-w-40 flex-1 text-sm">
+                  <p className="font-medium wrap-anywhere">{item.label}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {new Date(item.saved).toLocaleString()} · {item.sheets} {item.sheets === 1 ? "sheet" : "sheets"} · {item.failures} failed
+                    {history.find(parent => parent.id === item.previousId) && " · Revision"}
+                  </p>
+                </div>
+                <Button variant="outline" disabled={busy} onClick={() => {
+                  if (canLeave()) void manage(async () => { await reopen(item); dialog.current?.close(); });
+                }}>Reopen</Button>
+                <Button variant="ghost" disabled={busy} onClick={() => void manage(() => remove(item))}>Delete</Button>
+              </li>
+            ))}
+          </ul> : <p>No projects saved on this device.</p>}
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        </>}
+      </dialog>
+      <input ref={inputRef} hidden type="file" accept=".pdf,application/pdf" disabled={busy}
+        onChange={event => { void onFile(event.target.files?.[0]); event.target.value = ""; }}/>
+      <input ref={revisionRef} hidden type="file" accept=".pdf,application/pdf" disabled={busy} aria-label="Revised PDF"
+        onChange={event => { if (event.target.files?.length && canLeave()) void onFile(event.target.files[0], true); event.target.value = ""; }}/>
+      {error && <p className="bg-destructive/10 px-5 py-3 text-center text-sm text-destructive" role="alert">{error}</p>}
+      {reading ? <main className="flex w-full flex-1 flex-col items-center justify-center gap-5 px-4 py-6" aria-busy="true">
+        <div className="w-full max-w-xl"><ScanLoader/></div>
+        <ReadProgress progress={progress}/>
+        <Button variant="outline" onClick={() => { runId.current++; setReading(false); }}>Cancel</Button>
+      </main> : !viewed ? (
+        <DrawingStart samples={samples} busy={busy} load={loadSample} drop={onFile} choose={() => inputRef.current?.click()}/>
+      ) : (
+        <EvidenceContext.Provider value={{ selected: selection?.selected ?? null, group: selection?.group, select }}>
+          <main className="flex flex-1 flex-col md:h-[calc(100dvh-3.75rem)] md:flex-none">
+            <div className="flex flex-wrap items-center gap-2 border-b bg-card px-3 py-2.5 sm:px-5">
+              <Button variant="ghost" size="icon" disabled={busy} title="New drawing" aria-label="New drawing" onClick={() => { if (canLeave()) reset(); }}><ArrowLeft/></Button>
+              <h2 className="min-w-0 flex-1 truncate text-sm font-medium" title={viewed.audit.label}>{viewed.audit.label}</h2>
+              <div className="flex w-full items-center gap-2 max-sm:justify-between sm:w-auto">
+                <Button aria-label={viewed.entry ? "Saved on this device" : "Save on this device"} variant="ghost" disabled={busy || !!viewed.entry} className="w-[4.7rem]" onClick={() => void manage(save)}><Save/>{viewed.entry ? "Saved" : "Save"}</Button>
+                <Button aria-label="Compare revised PDF" variant="ghost" disabled={busy} onClick={() => revisionRef.current?.click()}><GitCompare/>Compare<span className="hidden lg:inline">revision</span></Button>
+                <Exports audit={viewed.audit} extract={viewed.extract} pdfBytes={viewed.pdfBytes} done={done} comparison={comparison}/>
               </div>
-              <ReadProgress progress={progress} />
             </div>
-          ) : (
-            <label
-              htmlFor={inputId}
-              className="flex min-h-0 flex-1 cursor-pointer flex-col rounded-xl border-2 border-dashed border-border bg-card p-4 ring-foreground/10 transition-colors hover:bg-muted/40 has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50"
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={(event) => {
-                event.preventDefault();
-                void onFile(event.dataTransfer.files[0]);
-              }}
-            >
-              <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
-                <FileUp className="size-8 text-muted-foreground" />
-                <p className="max-w-xs text-sm leading-relaxed">
-                  Drag a council PDF here. Click to inspect the drawing
-                  for council plan submission.
-                </p>
-              </div>
-            </label>
-          )}
-          {error ? (
-            <p className="mt-3 text-sm text-destructive" role="alert">
-              {error}
-            </p>
-          ) : null}
-          <div className="mt-4 space-y-2">
-            <p className="text-xs tracking-wide text-muted-foreground uppercase">
-              Sample drawings
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {samples.map((sample) => (
-                <Button
-                  key={sample.id}
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void loadSample(sample)}
-                >
-                  {sample.label}
-                </Button>
-              ))}
+            <div className="grid min-h-0 flex-1 md:grid-cols-[minmax(0,1fr)_clamp(22rem,34vw,30rem)]">
+              <section aria-label="Drawing" className="flex h-[42dvh] min-h-64 min-w-0 flex-col md:h-auto md:min-h-0">
+                <DrawingPane pdfBytes={viewed.pdfBytes} label={viewed.audit.label} audit={viewed.audit}
+                  sheets={viewed.extract.sheets} sheetIndex={sheetIndex} onSheet={changeSheet}
+                  done={done} setDone={setDone} busy={busy}/>
+              </section>
+              <fieldset disabled={saving} className="min-h-0 min-w-0 border-l bg-card md:overflow-y-auto">
+                <Findings audit={viewed.audit} done={done} setDone={setDone} comparison={comparison}/>
+              </fieldset>
             </div>
-          </div>
-        </section>
-
-        <section className="min-h-0 min-w-0 overflow-auto lg:col-span-2">
-          <div className="space-y-6 p-4 md:p-6">
-            <SansBook />
-            {reading ? (
-              <InspectingState progress={progress} />
-            ) : viewed ? (
-              <Analysis
-                audit={viewed.audit}
-                extract={viewed.extract}
-                pdfBytes={pdfBytes}
-                done={done}
-                setDone={setDone}
-              />
-            ) : (
-              <EmptyState />
-            )}
-          </div>
-        </section>
-      </div>
+            <p className="border-t px-4 py-2 text-xs text-muted-foreground max-md:order-first max-md:min-h-12" role="status">
+              {saving ? "Accessing device storage…" : viewed.entry
+                ? "Saved on this device. Review ticks save automatically."
+                : "Unsaved · Saving keeps the PDF and review in this browser after sign-out. Use a trusted device."}
+              {viewed.previous && !viewed.previous.id && " The previous PDF is unsaved. This comparison is temporary."}
+            </p>
+          </main>
+        </EvidenceContext.Provider>
+      )}
     </div>
   );
 }
 
 function DrawingPane({
-  extract,
   pdfBytes,
   label,
   audit,
@@ -378,59 +334,29 @@ function DrawingPane({
   onSheet,
   done,
   setDone,
-  onReplace,
+  busy,
 }: {
-  extract: DrawingExtract;
-  pdfBytes: ArrayBuffer | null;
+  pdfBytes: ArrayBuffer;
   label: string;
-  audit: AuditSample | null;
+  audit: AuditSample;
   sheets: { name: string }[];
   sheetIndex: number;
   onSheet: (index: number) => void;
   done: Record<string, boolean>;
   setDone: (value: Record<string, boolean>) => void;
-  onReplace: () => void;
+  busy: boolean;
 }) {
   const [fullscreen, setFullscreen] = useState(false);
 
   return (
     <>
-      <div className="flex min-h-0 flex-1 flex-col gap-3 rounded-xl border-2 border-border bg-card p-4">
-        <div className="flex items-center justify-between gap-2">
-          <p className="truncate text-sm font-medium">{label}</p>
-          <Button type="button" variant="ghost" size="sm" onClick={onReplace}>
-            Replace
-          </Button>
-        </div>
-        <SheetSwitcher sheets={sheets} sheetIndex={sheetIndex} onSheet={onSheet} />
-        <div className="relative min-h-0 flex-1 overflow-hidden rounded-lg border">
-          {pdfBytes ? (
-            <PdfPageView bytes={pdfBytes} label={label} page={sheetIndex + 1} />
-          ) : (
-            <DrawingPreview
-              extract={extract}
-              label={label}
-              onToggleFullscreen={() => setFullscreen(true)}
-            />
-          )}
-          {pdfBytes ? (
-            <div className="absolute top-2 left-2 z-10">
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon-sm"
-                aria-label="Fullscreen"
-                onClick={() => setFullscreen(true)}
-              >
-                <Maximize2 />
-              </Button>
-            </div>
-          ) : null}
-        </div>
-      </div>
+      <PdfPageView bytes={pdfBytes} label={label} page={sheetIndex + 1}
+        sheets={<SheetSwitcher sheets={sheets} sheetIndex={sheetIndex} onSheet={onSheet}/>}
+        expand={<Button variant="ghost" size="icon" disabled={busy} aria-label="Fullscreen" title="Fullscreen" onClick={() => setFullscreen(true)}>
+          <Maximize2/>
+        </Button>}/>
       {fullscreen ? (
         <FullscreenDrawing
-          extract={extract}
           pdfBytes={pdfBytes}
           label={label}
           audit={audit}
@@ -456,11 +382,11 @@ function SheetSwitcher({
   onSheet: (index: number) => void;
 }) {
   if (sheets.length < 2) {
-    return null;
+    return <span className="px-2 font-mono text-xs text-muted-foreground">Sheet 1 of 1</span>;
   }
   const last = sheets.length - 1;
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex min-w-0 flex-1 items-center gap-2">
       <Button
         type="button"
         variant="outline"
@@ -471,7 +397,7 @@ function SheetSwitcher({
       >
         <ChevronLeft />
       </Button>
-      <p className="shrink-0 text-sm tabular-nums">
+      <p className="shrink-0 text-xs tabular-nums">
         Sheet {sheetIndex + 1} of {sheets.length}
       </p>
       <Button
@@ -486,7 +412,7 @@ function SheetSwitcher({
       </Button>
       <select
         aria-label="Sheets"
-        className="h-7 min-w-0 flex-1 rounded-lg border border-input bg-background px-2 text-sm"
+        className="h-8 min-w-0 max-w-xs flex-1 rounded border border-border bg-card px-2 text-[13px]"
         value={sheetIndex}
         onChange={(event) => onSheet(Number(event.target.value))}
       >
@@ -501,7 +427,6 @@ function SheetSwitcher({
 }
 
 function FullscreenDrawing({
-  extract,
   pdfBytes,
   label,
   audit,
@@ -512,10 +437,9 @@ function FullscreenDrawing({
   setDone,
   onClose,
 }: {
-  extract: DrawingExtract;
-  pdfBytes: ArrayBuffer | null;
+  pdfBytes: ArrayBuffer;
   label: string;
-  audit: AuditSample | null;
+  audit: AuditSample;
   sheets: { name: string }[];
   sheetIndex: number;
   onSheet: (index: number) => void;
@@ -557,6 +481,7 @@ function FullscreenDrawing({
       if (event.key === "Escape" && !document.fullscreenElement) {
         onCloseRef.current();
       }
+      if (event.target instanceof HTMLSelectElement) return;
       const nav = sheetNavRef.current;
       if (event.key === "ArrowLeft") {
         onSheetNav(Math.max(0, nav.sheetIndex - 1));
@@ -585,7 +510,7 @@ function FullscreenDrawing({
   return (
     <div ref={shellRef} className="fixed inset-0 z-50 flex flex-col bg-background">
       <div className="flex shrink-0 items-center gap-3 border-b px-3 py-2">
-        <p className="max-w-xs truncate text-sm font-medium">{label}</p>
+        <p className="hidden max-w-xs truncate lg:block text-sm font-medium">{label}</p>
         <SheetSwitcher sheets={sheets} sheetIndex={sheetIndex} onSheet={onSheet} />
         <div className="min-w-0 flex-1" />
         <Button type="button" variant="outline" size="sm" onClick={onClose}>
@@ -594,56 +519,9 @@ function FullscreenDrawing({
         </Button>
       </div>
       <div className="relative min-h-0 flex-1">
-        {pdfBytes ? (
-          <>
-            <PdfPageView bytes={pdfBytes} label={label} page={sheetIndex + 1} />
-            <div className="absolute top-2 left-2 z-10">
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon-sm"
-                aria-label="Exit fullscreen"
-                onClick={onClose}
-              >
-                <Minimize2 />
-              </Button>
-            </div>
-          </>
-        ) : (
-          <DrawingPreview
-            extract={extract}
-            label={label}
-            fullscreen
-            onToggleFullscreen={onClose}
-          />
-        )}
+        <PdfPageView bytes={pdfBytes} label={label} page={sheetIndex + 1} />
         <ReviewDock audit={audit} done={done} setDone={setDone} />
       </div>
-    </div>
-  );
-}
-
-function EmptyState() {
-  return (
-    <div className="flex min-h-[24rem] flex-col items-center justify-center text-center text-muted-foreground">
-      <p className="max-w-md text-sm">
-        Upload the council PDF to inspect it against SANS 10400 before you lodge.
-      </p>
-      <p className="mt-3 max-w-md text-xs">{ENGINE_NOTE}</p>
-    </div>
-  );
-}
-
-function InspectingState({
-  progress,
-}: {
-  progress: ExtractProgress | null;
-}) {
-  return (
-    <div className="hidden space-y-4 lg:block">
-      <p className="sr-only">Reading the drawing and running SANS 10400 checks</p>
-      <ScanLoader />
-      <ReadProgress progress={progress} />
     </div>
   );
 }
@@ -666,7 +544,7 @@ function ReadProgress({
   const eta = etaText(progress);
   const percent = total > 0 ? Math.round((Math.max(page, 0) / total) * 100) : 0;
   return (
-    <div className="flex w-full max-w-sm flex-col items-center gap-2 text-center">
+    <div className="flex min-h-20 w-full max-w-sm flex-col items-center gap-2 text-center">
       <p className="text-sm">{headline}</p>
       {eta ? <p className="text-xs text-muted-foreground">{eta}</p> : null}
       {total > 0 ? (
@@ -685,23 +563,21 @@ function ReadProgress({
   );
 }
 
-function Analysis({
+function Exports({
+  comparison,
   audit,
   extract,
   pdfBytes,
   done,
-  setDone,
 }: {
+  comparison?: Comparison;
   audit: AuditSample;
-  extract: DrawingExtract | null;
-  pdfBytes: ArrayBuffer | null;
+  extract: DrawingExtract;
+  pdfBytes: ArrayBuffer;
   done: Record<string, boolean>;
-  setDone: (value: Record<string, boolean>) => void;
 }) {
-  const remaining = useMemo(
-    () => audit.failed.filter((row) => !done[row.id]).length,
-    [audit.failed, done],
-  );
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState(false);
 
   function downloadChecklist() {
     downloadBlob(
@@ -711,168 +587,36 @@ function Analysis({
     );
   }
 
-  async function downloadDrawing() {
-    if (!pdfBytes) {
-      return;
+  async function downloadDrawing(report = false) {
+    setExporting(true);
+    setExportError(false);
+    try {
+      if (report) {
+        downloadBlob(`${audit.fileStem}-audit.pdf`, await auditPdf(audit, done, comparison), "application/pdf");
+        return;
+      }
+      const annotated = await stampPdf(pdfBytes, audit, extract);
+      downloadBlob(`${audit.fileStem}-annotated.pdf`, annotated, "application/pdf");
+    } catch {
+      setExportError(true);
+    } finally {
+      setExporting(false);
     }
-    const annotated = await stampPdf(pdfBytes, audit, extract ?? undefined);
-    downloadBlob(
-      `${audit.fileStem}-annotated.pdf`,
-      annotated,
-      "application/pdf",
-    );
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <p className="text-xs tracking-wide text-muted-foreground uppercase">
-            Project
-          </p>
-          <h2 className="font-heading text-lg font-medium md:text-xl">
-            {audit.project}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {audit.address}
-            {audit.erf ? ` · ${audit.erf}` : ""}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline">
-            {audit.occupancy} · {audit.occupancyNote}
-          </Badge>
-          <Badge variant={audit.failed.length ? "destructive" : "secondary"}>
-            {audit.verdict}
-          </Badge>
-        </div>
-      </div>
-
-      {audit.warnings?.length ? (
-        <p className="text-sm text-muted-foreground">{audit.warnings[0]}</p>
-      ) : null}
-
-      <p className="text-xs text-muted-foreground">{ENGINE_NOTE}</p>
-
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Card>
-          <CardHeader className="border-b">
-            <ReviewTitle id="passed" />
-          </CardHeader>
-          <CardContent>
-            {audit.passed.length ? (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Part</TableHead>
-                    <TableHead>Check</TableHead>
-                    <TableHead>Detail</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {audit.passed.map((row) => (
-                    <TableRow key={row.id}>
-                      <TableCell className="font-mono text-xs whitespace-normal">
-                        {row.part}
-                      </TableCell>
-                      <TableCell className="whitespace-normal">
-                        {row.check}
-                        <span className="mt-0.5 block text-xs text-muted-foreground">
-                          {howLabel(row)}
-                        </span>
-                      </TableCell>
-                      <TableCell className="whitespace-normal text-muted-foreground">
-                        {row.detail}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            ) : (
-              <p className="text-sm text-muted-foreground">No passing checks yet.</p>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="border-b">
-            <ReviewTitle id="failed" />
-          </CardHeader>
-          <CardContent>
-            {audit.failed.length ? (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Part</TableHead>
-                    <TableHead>Check</TableHead>
-                    <TableHead>Detail</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {audit.failed.map((row) => (
-                    <TableRow key={row.id}>
-                      <TableCell className="font-mono text-xs whitespace-normal">
-                        {row.part}
-                      </TableCell>
-                      <TableCell className="whitespace-normal">
-                        {row.check}
-                        <span className="mt-0.5 block text-xs text-muted-foreground">
-                          {howLabel(row)}
-                        </span>
-                      </TableCell>
-                      <TableCell className="whitespace-normal text-muted-foreground">
-                        {row.detail}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                Nothing failed on the checks we could read.
-              </p>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card>
-        <CardHeader className="border-b">
-          <ReviewTitle
-            id="changes"
-            extra={
-              audit.failed.length ? (
-                <span className="text-sm font-normal text-muted-foreground">
-                  {remaining} left
-                </span>
-              ) : null
-            }
-          />
-        </CardHeader>
-        <CardContent>
-          <ChangeList rows={audit.failed} done={done} setDone={setDone} />
-        </CardContent>
-      </Card>
-
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => void downloadDrawing()}
-          disabled={!pdfBytes}
-        >
-          Download annotated PDF
-        </Button>
-        <Button type="button" variant="outline" onClick={downloadChecklist}>
-          Download checklist
-        </Button>
-      </div>
-
-      <Separator />
-      <p className="text-xs text-muted-foreground">{DISCLAIMER}</p>
-      <p className="text-xs text-muted-foreground">
-        Finding first. Fixing is the job. Luqmaan Sayed
-      </p>
-    </div>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button disabled={exporting}><Download/>{exporting ? "Preparing…" : "Export"}<ChevronDown/></Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56">
+          <DropdownMenuItem onSelect={() => void downloadDrawing(true)}>Download audit PDF</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => void downloadDrawing()}>Download annotated PDF</DropdownMenuItem>
+          <DropdownMenuItem onSelect={downloadChecklist}>Download checklist</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {exportError && <p role="alert" className="text-sm text-destructive">PDF export failed. Retry or export the checklist.</p>}
+    </>
   );
 }

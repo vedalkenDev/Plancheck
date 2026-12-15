@@ -59,18 +59,18 @@ export function parsePanes(blob: string): WindowPane[] {
     }
   }
 
-  return uniquePanes(panes);
+  return panes;
 }
 
 export function readWindowSchedule(
   blob: string,
-  extraUnits: ReturnType<typeof parseWindowUnits> = [],
+  units = parseWindowUnits(blob),
+  pages = [blob],
 ): WindowScheduleReading {
-  const units = [...parseWindowUnits(blob), ...extraUnits];
   const types = [
     ...new Set([...findWindowTypes(blob), ...units.map((unit) => unit.type)]),
   ];
-  const panes = parsePanes(blob);
+  const panes = pages.flatMap(parsePanes);
   const overall = uniqueOverall(
     units.map((unit) => ({
       type: unit.type,
@@ -169,20 +169,6 @@ function toMetres(
     return null;
   }
   return asM;
-}
-
-function uniquePanes(panes: WindowPane[]) {
-  const seen = new Set<string>();
-  const out: WindowPane[] = [];
-  for (const pane of panes) {
-    const key = `${pane.type}:${pane.widthM}:${pane.heightM}`;
-    if (seen.has(key)) {
-      continue;
-    }
-    seen.add(key);
-    out.push(pane);
-  }
-  return out;
 }
 
 function uniqueOverall(units: { type: string; widthM: number; heightM: number }[]) {

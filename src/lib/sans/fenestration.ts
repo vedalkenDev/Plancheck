@@ -10,6 +10,7 @@ export type WindowUnit = {
 export type StoreyFenestration = {
   storey: string;
   printedPercent?: number;
+  conflictingPercent?: boolean;
   floorM2?: number;
   glazedM2?: number;
   measuredPercent?: number;
@@ -34,9 +35,9 @@ const QTY_AFTER =
 
 export function readFenestration(
   blob: string,
-  extraUnits: WindowUnit[] = [],
+  schedule: WindowUnit[] = parseWindowUnits(blob),
 ): FenestrationReading {
-  const units = uniqueUnits([...parseWindowUnits(blob), ...extraUnits]);
+  const units = uniqueUnits(schedule);
   const storeys = mergeStoreys(blob, units);
   const glazedM2 = round2(units.reduce((sum, unit) => sum + unitArea(unit), 0));
   return {
@@ -191,7 +192,7 @@ export function normalizeStorey(value: string) {
   if (text === "l/g") {
     return "L/G";
   }
-  return value.replace(/\s+/g, " ").replace(/^./, (char) => char.toUpperCase());
+  return text.replace(/^./, (char) => char.toUpperCase());
 }
 
 function mergeStoreys(blob: string, units: WindowUnit[]): StoreyFenestration[] {
@@ -204,10 +205,14 @@ function mergeStoreys(blob: string, units: WindowUnit[]): StoreyFenestration[] {
   }
 
   for (const match of blob.matchAll(
-    /(L\/G|Lower\s*ground|Ground|First|Second|LG)\D{0,28}(\d+(?:\.\d+)?)\s*%/gi,
+    /(L\/G|Lower\s*ground|Ground|First|Second|LG)[^\d\n]{0,28}(\d+(?:\.\d+)?)\s*%/gi,
   )) {
     const item = row(normalizeStorey(match[1]));
-    item.printedPercent = Number.parseFloat(match[2]);
+    const value = Number.parseFloat(match[2]);
+    if (item.printedPercent !== undefined && item.printedPercent !== value) {
+      item.conflictingPercent = true;
+    }
+    item.printedPercent = value;
   }
 
   for (const item of byName.values()) {
@@ -244,32 +249,35 @@ function mergeStoreys(blob: string, units: WindowUnit[]): StoreyFenestration[] {
   return [...byName.values()];
 }
 
-function matchFloor(blob: string, storey: string) {
-  const aliases =
-    storey === "L/G"
-      ? "L\\/G|Lower\\s*ground|LG"
-      : storey.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const match = blob.match(
-    new RegExp(`(?:${aliases})[^\\n]{0,48}?(\\d+(?:\\.\\d+)?)\\s*m`, "i"),
-  );
-  if (!match) {
-    return undefined;
+export function floorAreas(blob: string, storey: string) {
+  const areas = new Set<number>();
+  for (const line of blob.split("\n")) {
+    const named = line.match(STOREY);
+    if (!named || normalizeStorey(named[1]) !== storey) continue;
+    const match = line.match(/(?:nett?\s*floor|floor\s*area|NFA)[^\d\n]{0,24}(\d+(?:\.\d+)?)\s*m(?:2|²)?\b(?!m)/i);
+    if (match && Number(match[1]) > 0) areas.add(Number(match[1]));
   }
-  const value = Number.parseFloat(match[1]);
-  return Number.isFinite(value) ? value : undefined;
+  return [...areas];
+}
+
+function matchFloor(blob: string, storey: string) {
+  const areas = floorAreas(blob, storey);
+  return areas.length === 1 ? areas[0] : undefined;
 }
 
 function unitsOnLine(line: string, currentStorey?: string): WindowUnit[] {
   const found: WindowUnit[] = [];
-  const storey = storeyIn(line) ?? currentStorey;
   for (const match of line.matchAll(/\bW(\d{1,2})\b/gi)) {
     const type = `W${match[1]}`;
     const from = match.index ?? 0;
-    const slice = line.slice(from);
+    const names = [...line.slice(0, from).matchAll(new RegExp(STOREY, "gi"))];
+    const last = names.at(-1);
+    const slice = line.slice(from).split(/(?=\bW\d{1,2}\b)/i)[0];
     const size = slice.match(SIZE);
-    if (!size || (size.index ?? 0) > 48) {
+    if (!size || (size.index ?? 0) > 48 || /\b(panes?|fixed|openable|sashes?)\b/i.test(slice.slice(0, size.index))) {
       continue;
     }
+    const storey = storeyIn(slice.slice(0, size.index)) ?? (last ? normalizeStorey(last[1]) : currentStorey);
     const unit = fromSize(type, size, slice, storey, line);
     if (unit) {
       found.push(unit);

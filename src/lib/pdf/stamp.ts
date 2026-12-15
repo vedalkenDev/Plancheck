@@ -1,18 +1,36 @@
 import type { AuditSample } from "@/data/types";
-import type { DrawingExtract } from "@/lib/cad/extract";
-import { DISCLAIMER } from "@/lib/checklist";
-import { cardsFromAudit, layoutNoteCards, type NoteCard, type PlacedCard } from "@/lib/pdf/space";
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import type { DrawingExtract } from "@/lib/pdf/types";
+import { DISCLAIMER, evidenceText, observationText, sourceLabel } from "@/lib/checklist";
+import { cardsFromAudit, layoutNoteCards, type PlacedCard } from "@/lib/pdf/space";
+import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 
-/** Draw failed checks into empty paper on the sheet. Overflow goes to a notes page. */
+async function loadFont() {
+  const path = "/fonts/DejaVuSans.ttf";
+  if (typeof window === "undefined") {
+    return process.getBuiltinModule("node:fs").readFileSync(`public${path}`);
+  }
+  const response = await fetch(path);
+  if (!response.ok) throw new Error("Cannot load annotation font");
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+export async function embedDrawingFont(pdf: PDFDocument) {
+  const [{ default: fontkit }, bytesForFont] = await Promise.all([
+    import("@pdf-lib/fontkit"),
+    loadFont(),
+  ]);
+  pdf.registerFontkit(fontkit);
+  return pdf.embedFont(bytesForFont, { subset: true, features: { liga: false } });
+}
+
+/** Only annotate pages with known occupied space. Paginate everything else. */
 export async function stampPdf(
   bytes: ArrayBuffer | Uint8Array,
   audit: AuditSample,
   extract?: DrawingExtract,
 ) {
   const pdf = await PDFDocument.load(bytes);
-  const font = await pdf.embedFont(StandardFonts.Helvetica);
-  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const font = await embedDrawingFont(pdf);
   const remaining = cardsFromAudit(audit);
 
   if (extract) {
@@ -21,30 +39,34 @@ export async function stampPdf(
       const page = pages[index];
       const { width, height } = page.getSize();
       const sheet = extract.sheets[index];
-      const geometry = sheet?.geometry ?? (index === 0 ? extract.geometry : []);
-      const { placed, leftover } = layoutNoteCards(geometry, { width, height }, remaining);
-      remaining.length = 0;
-      remaining.push(...leftover);
+      if (!sheet?.safeForNotes || sheet.width !== width || sheet.height !== height) continue;
+      const geometry = sheet.geometry;
+      const eligible = remaining.filter((card) => !card.pages?.length || card.pages.includes(index + 1));
+      const { placed } = layoutNoteCards(geometry, { width, height }, eligible);
       for (const item of placed) {
-        drawCard(page, item, font, bold);
+        if (drawCard(page, item, font)) remaining.splice(remaining.indexOf(item.card), 1);
       }
     }
   }
 
-  if (!remaining.length) {
-    return pdf.save();
+  if (remaining.length || audit.warnings?.length || audit.review?.length) {
+    drawNotes(pdf, audit, new Set(remaining.map((card) => card.id)), font);
   }
-
-  drawNotesPage(pdf, audit, remaining, font, bold);
-  return pdf.save();
+  return pdf.save({ updateFieldAppearances: false });
 }
 
-function drawCard(page: PDFPage, item: PlacedCard, font: PDFFont, bold: PDFFont) {
+function drawCard(page: PDFPage, item: PlacedCard, font: PDFFont) {
   const { rect, card } = item;
   const fail = card.id !== "verdict";
   const ink = rgb(0.11, 0.1, 0.09);
   const accent = fail ? rgb(0.72, 0.11, 0.11) : ink;
   const mute = rgb(0.42, 0.41, 0.4);
+  const lines = wrap(font, card.body, 7.5, rect.w - 16);
+  if (font.widthOfTextAtSize(card.title, 9) > rect.w - 16 ||
+      29 + lines.length * 9.5 > rect.h ||
+      lines.some((line) => font.widthOfTextAtSize(line, 7.5) > rect.w - 16)) {
+    return false;
+  }
   page.drawRectangle({
     x: rect.x,
     y: rect.y,
@@ -58,22 +80,17 @@ function drawCard(page: PDFPage, item: PlacedCard, font: PDFFont, bold: PDFFont)
   const pad = 8;
   const titleSize = 9;
   const bodySize = 7.5;
-  const width = rect.w - pad * 2;
   let y = rect.y + rect.h - pad - titleSize;
-  page.drawText(clip(card.title, 48), {
+  page.drawText(card.title, {
     x: rect.x + pad,
     y,
     size: titleSize,
-    font: bold,
+    font,
     color: accent,
   });
   y -= titleSize + 4;
-  const lines = wrap(font, clipAnsi(card.body), bodySize, width);
   const leading = bodySize + 2;
   for (const line of lines) {
-    if (y < rect.y + pad) {
-      break;
-    }
     page.drawText(line, {
       x: rect.x + pad,
       y,
@@ -83,67 +100,85 @@ function drawCard(page: PDFPage, item: PlacedCard, font: PDFFont, bold: PDFFont)
     });
     y -= leading;
   }
+  return true;
 }
 
-function drawNotesPage(
-  pdf: PDFDocument,
-  audit: AuditSample,
-  leftover: NoteCard[],
-  font: PDFFont,
-  bold: PDFFont,
-) {
-  const notes = pdf.addPage([595.28, 841.89]);
-  const form = pdf.getForm();
+function drawNotes(pdf: PDFDocument, audit: AuditSample, remaining: Set<string>, font: PDFFont) {
   const ink = rgb(0.11, 0.1, 0.09);
-  const fail = rgb(0.72, 0.11, 0.11);
-  const mute = rgb(0.42, 0.41, 0.4);
-  notes.drawText("Plancheck notes", { x: 48, y: 792, size: 16, font: bold, color: ink });
-  notes.drawText(clip(audit.project, 70), { x: 48, y: 770, size: 11, font, color: ink });
-  notes.drawText(clip(`${audit.address}  ${audit.occupancy} ${audit.occupancyNote}`, 80), {
-    x: 48,
-    y: 754,
-    size: 10,
-    font,
-    color: ink,
-  });
-  notes.drawText(DISCLAIMER, { x: 48, y: 736, size: 8, font, color: mute });
-  notes.drawText("These notes did not fit in empty paper on the drawing.", {
-    x: 48,
-    y: 720,
-    size: 8,
-    font,
-    color: mute,
-  });
+  const red = rgb(0.72, 0.11, 0.11);
+  const amber = rgb(0.55, 0.32, 0.02);
+  const drawings = pdf.getPages();
+  const linkInk = rgb(0.06, 0.31, 0.55);
+  let page: PDFPage;
+  let y = 0;
 
-  let top = 688;
-  const fails = leftover.filter((card) => card.id !== "verdict");
-  const rows = fails.length
-    ? audit.failed.filter((row) => fails.some((card) => card.id === row.id))
-    : audit.failed;
-  for (const row of rows) {
-    if (top < 120) {
-      break;
-    }
-    notes.drawText(`${row.part}  ${row.check}`, { x: 48, y: top, size: 10, font: bold, color: fail });
-    notes.drawText(clip(row.detail, 90), { x: 48, y: top - 14, size: 8, font, color: ink });
-    const field = form.createTextField(`plancheck.fail.${row.id}`);
-    field.setText(row.adjust);
-    field.enableMultiline();
-    field.addToPage(notes, {
-      x: 48,
-      y: top - 82,
-      width: 499,
-      height: 62,
-      borderWidth: 1,
-      borderColor: ink,
-    });
-    top -= 108;
+  function reserve(height: number) {
+    if (y - height >= 42) return;
+    page = pdf.addPage([595.28, 841.89]);
+    page.drawText("PLANCHECK  /  Drawing notes", { x: 48, y: 790, size: 15, font });
+    page.drawText(DISCLAIMER, { x: 48, y: 24, size: 8, font });
+    y = 758;
   }
 
-  form.updateFieldAppearances(font);
+  function paragraph(text: string, size = 9, color = ink, target?: PDFPage) {
+    for (const line of wrap(font, text, size, 499)) {
+      reserve(size + 5);
+      page.drawText(line, { x: 48, y, size, font, color });
+      if (target) {
+        const link = pdf.context.obj({
+          Type: "Annot", Subtype: "Link", Border: [0, 0, 0],
+          Rect: [48, y - 2, 48 + font.widthOfTextAtSize(line, size), y + size],
+          Dest: [target.ref, "Fit"],
+        });
+        page.node.addAnnot(pdf.context.register(link));
+      }
+      y -= size + 5;
+    }
+  }
+
+  paragraph(audit.project, 12);
+  paragraph(`${audit.address}  ·  ${audit.occupancy} ${audit.occupancyNote}`);
+  paragraph(audit.verdict, 11);
+  for (const warning of audit.warnings ?? []) {
+    paragraph(`Warning · ${warning}`, 9, amber);
+  }
+
+  for (const row of [...(audit.review ?? []), ...audit.failed.filter((r) => remaining.has(r.id))]) {
+    const review = row.status === "review";
+    const title = `${review ? "Review required" : "Failed"} · ${row.part} · ${row.check}`;
+    const adjustment = wrap(font, row.adjust, 9, 485);
+    const height = Math.max(44, adjustment.length * 14 + 12);
+    reserve(Math.min(716, 52 + wrap(font, row.detail, 9, 499).length * 14 + height));
+    y -= 12;
+    paragraph(title, 11, review ? amber : red);
+    paragraph(sourceLabel(row));
+    paragraph(row.detail);
+    for (const item of row.evidence ?? []) {
+      const target = item.page ? drawings[item.page - 1] : undefined;
+      paragraph(evidenceText(item), 8, target ? linkInk : ink, target);
+    }
+    for (const item of row.observations ?? []) paragraph(observationText(item));
+    // Keep normal adjustments editable. Very long instructions flow across pages.
+    if (height > 600 || row.adjust.split(/\s+/).some((word) => font.widthOfTextAtSize(word, 9) > 485)) {
+      paragraph(row.adjust);
+      continue;
+    }
+    reserve(height + 10);
+    const form = pdf.getForm();
+    const name = `plancheck.${row.status}.${row.id}`;
+    let fieldName = name;
+    for (let n = 2; form.getFieldMaybe(fieldName); n++) fieldName = `${name}-${n}`;
+    const field = form.createTextField(fieldName);
+    field.enableMultiline();
+    field.setText(row.adjust);
+    field.addToPage(page!, { x: 48, y: y - height, width: 499, height, font, borderWidth: 1 });
+    field.setFontSize(9);
+    field.updateAppearances(font);
+    y -= height + 10;
+  }
 }
 
-function wrap(font: PDFFont, text: string, size: number, width: number) {
+export function wrap(font: PDFFont, text: string, size: number, width: number) {
   const paragraphs = text.split("\n").map((part) => part.trim()).filter(Boolean);
   const lines: string[] = [];
   for (const paragraph of paragraphs) {
@@ -158,20 +193,18 @@ function wrap(font: PDFFont, text: string, size: number, width: number) {
       if (line) {
         lines.push(line);
       }
-      line = word;
+      line = "";
+      for (const char of word) {
+        if (font.widthOfTextAtSize(line + char, size) > width) {
+          lines.push(line);
+          line = "";
+        }
+        line += char;
+      }
     }
     if (line) {
       lines.push(line);
     }
   }
   return lines;
-}
-
-function clip(value: string, max: number) {
-  const text = clipAnsi(value.replace(/\s+/g, " ").trim());
-  return text.length <= max ? text : `${text.slice(0, max - 1)}...`;
-}
-
-function clipAnsi(value: string) {
-  return [...value].filter((ch) => ch.charCodeAt(0) >= 32 && ch.charCodeAt(0) < 127).join("");
 }

@@ -47,3 +47,20 @@ describe("pdf ocr mapping", () => {
     assert.equal(ocrScale(4000, 2800), 0.5);
   });
 });
+
+it("only removes OCR repeats at the same position on the same sheet", async () => {
+  const { mergePageText } = await import("./ocr");
+  const vector = {
+    kind: "text" as const, page: 1, source: "vector" as const, value: "W1 1200 mm",
+    region: { left: 0.1, top: 0.1, width: 0.25, height: 0.02 },
+  };
+  const copy = { ...vector, source: "ocr" as const, value: "w1 1200mm" };
+  const elsewhere = { ...copy, region: { ...copy.region, top: 0.4 } };
+  const different = { ...copy, value: "W1 1700mm" };
+  const otherPage = { ...copy, page: 2 };
+  assert.deepEqual(mergePageText([vector, copy, elsewhere, different, otherPage]), [vector, elsewhere, different, otherPage]);
+});
+
+it("keeps the raster within the pixel cap even on unusually large sheets", () => {
+  assert.equal(ocrScale(10000, 5000), 0.2);
+});

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { auditFromDrawing } from "../cad/audit-from-drawing";
-import type { DrawingExtract } from "../cad/extract";
+import { auditFromDrawing } from "../pdf/audit-from-drawing";
+import type { DrawingExtract } from "../pdf/types";
 import {
   parseWindowUnits,
   readFenestration,
@@ -46,6 +46,14 @@ describe("parseWindowUnits", () => {
         { type: "W2", storey: "Ground", widthM: 1.8, heightM: 1.2, qty: 4 },
       ],
     );
+  });
+
+  it("keeps quantities and storeys local to each window on a shared line", () => {
+    const units = parseWindowUnits("Ground W1 2000 x 1500 First W2 1800 x 1000 x3");
+    assert.deepEqual(units.map(({ type, storey, qty }) => [type, storey, qty]), [
+      ["W1", "Ground", 1],
+      ["W2", "First", 3],
+    ]);
   });
 
   it("reads metre sizes and a type on the previous line", () => {
@@ -125,6 +133,18 @@ describe("audit uses measured fenestration", () => {
     assert.match(xa.adjust, /3 × W2/);
     const windows = audit.failed.find((row) => row.id === "window-schedule");
     assert.match(windows?.detail ?? "", /pane elevations missing/);
+  });
+
+  it("requests review for conflicting printed claims or an incomplete calculation", () => {
+    for (const lines of [
+      ["Fenestration Ground 10%", "Fenestration Ground 25%"],
+      ["Ground W1 1800 x 1200 x2", "Ground W1 1800 x 1200 x4", "Ground nett floor 48 m2"],
+      ["Ground W1 1800 x 1200 mm", "Fenestration Ground 8%"],
+    ]) {
+      const audit = auditFromDrawing("conflict.pdf", extractFrom(lines));
+      assert.ok(audit.review?.some((row) => row.id === "xa-fenestration"));
+      assert.ok(!audit.passed.some((row) => row.id === "xa-fenestration"));
+    }
   });
 
   it("keeps Marine Drive XA numbers when the schedule has no sizes", () => {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { auditFromDrawing } from "../cad/audit-from-drawing";
-import type { DrawingExtract } from "../cad/extract";
+import { auditFromDrawing } from "../pdf/audit-from-drawing";
+import type { DrawingExtract } from "../pdf/types";
 import { MAX_RISER_MM, MIN_GOING_MM, readStairs } from "./stairs";
 
 function extractFrom(lines: string[]): DrawingExtract {
@@ -68,6 +68,42 @@ describe("audit uses measured stairs", () => {
     assert.equal(stairs?.detail, "Stair dims missing");
     assert.match(stairs?.adjust ?? "", /riser/);
     assert.match(stairs?.adjust ?? "", /going/);
+  });
+
+  it("checks every labelled flight regardless of order or line breaks", () => {
+    const good = "Stair A 170 mm riser 250 mm going";
+    const bad = "Stair B 220 mm riser 230 mm going";
+    for (const lines of [[good, bad], [bad, good], [`${good} ${bad}`]]) {
+      const audit = auditFromDrawing("stairs.pdf", extractFrom(lines));
+      assert.equal(audit.passed.some((row) => row.id === "part-m"), false);
+      const failure = audit.failed.find((row) => row.id === "part-m");
+      assert.match(failure?.detail ?? "", /220 mm riser, 230 mm going/);
+      assert.match(failure?.adjust ?? "", /230 mm to 250 mm/);
+    }
+  });
+
+  it("keeps a second named flight with no measurements out of the pass list", () => {
+    const audit = auditFromDrawing("stairs.pdf", extractFrom([
+      "Stair A 170 mm riser 260 mm going",
+      "Stair B",
+    ]));
+    assert.match(audit.failed.find((row) => row.id === "part-m")?.detail ?? "", /Stair B/);
+  });
+
+  it("keeps partial readings from different sheets out of the pass list", () => {
+    const lines = ["Stair A 170 mm riser", "Stair B 260 mm going"];
+    const extract = extractFrom(lines);
+    extract.sheets = lines.map((line) => extractFrom([line]).sheets[0]);
+    const audit = auditFromDrawing("stairs.pdf", extract);
+    assert.ok(audit.review?.some((row) => row.id === "part-m"));
+    assert.ok(!audit.passed.some((row) => row.id === "part-m"));
+  });
+
+  it("asks for review when stair applicability cannot be determined", () => {
+    const audit = auditFromDrawing("sheet.pdf", extractFrom(["Occupancy H4 dwelling"]));
+    assert.ok(audit.review?.some((row) => row.id === "part-m" && row.status === "review"));
+    assert.equal(audit.failed.some((row) => row.id === "part-m"), false);
+    assert.match(audit.verdict, /review required/i);
   });
 
   it("fails a steep riser with a millimetre cut", () => {

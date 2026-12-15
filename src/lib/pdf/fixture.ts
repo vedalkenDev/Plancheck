@@ -213,3 +213,47 @@ async function notesPages(pages: string[][], splitGlyphs: boolean) {
   }
   return pdf.save();
 }
+
+/** Two independently labelled flights, one incomplete pane schedule and a disputed XA claim. */
+export function courtyardSetPdf() {
+  return notesPages([
+    [
+      "Proposed courtyard house",
+      "18 Court Road",
+      "Occupancy H4 dwelling",
+      "Ground nett floor 100 m2",
+      "Fenestration Ground 10%",
+      "Stair A 170 mm riser 260 mm going",
+      "Stormwater soakpit",
+    ],
+    [
+      "Window schedule",
+      "18 Court Road",
+      "Ground W1 2000 x 1500 x4",
+      "panes 1000 x 1500, 1000 x 1500",
+      "Ground W2 2000 x 1500 x2",
+      "Stair B 220 mm riser 230 mm going",
+    ],
+  ], false);
+}
+
+/** Repeated types disagree across revisions. Neither sheet takes priority. */
+export function revisionSetPdf() {
+  return notesPages([
+    [
+      "Proposed office extension",
+      "40 Grove Street",
+      "Occupancy G1 offices",
+      "Ground nett floor 80 m2",
+      "Window schedule",
+      "Ground W3 1800 x 1200 x3",
+    ],
+    [
+      "Window schedule revision B",
+      "40 Grove Street",
+      "Ground nett floor 95 m2",
+      "Ground W3 2100 x 1200 x3",
+      "panes 900 x 1200, 1200 x 1200",
+    ],
+  ], false);
+}

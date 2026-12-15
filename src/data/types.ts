@@ -1,32 +1,42 @@
+export type EvidenceRegion = {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+};
+
 export type CheckEvidence = {
+  confidence?: number;
+  page?: number;
+  region?: EvidenceRegion;
+  source?: "vector" | "ocr";
   quote: string;
-  layer?: string;
 };
 
 export type CheckHow = "measured" | "notes";
 
-export type PassedCheck = {
-  id: string;
-  part: string;
-  check: string;
-  detail: string;
-  status: "pass";
-  clause?: string;
-  how?: CheckHow;
+export type Observation = {
+  label: string;
+  printed?: string;
+  calculated?: string;
+  status?: "pass" | "fail" | "review";
   evidence?: CheckEvidence[];
 };
 
-export type FailedCheck = {
+export type Check = {
   id: string;
   part: string;
   check: string;
   detail: string;
-  status: "fail";
-  adjust: string;
   clause?: string;
   how?: CheckHow;
   evidence?: CheckEvidence[];
+  observations?: Observation[];
 };
+
+export type PassedCheck = Check & { status: "pass" };
+export type FailedCheck = Check & { status: "fail"; adjust: string };
+export type ReviewCheck = Check & { status: "review"; adjust: string };
 
 export type AuditSample = {
   id: string;
@@ -41,8 +51,9 @@ export type AuditSample = {
   verdict: string;
   passed: PassedCheck[];
   failed: FailedCheck[];
+  review?: ReviewCheck[];
   warnings?: string[];
-  format?: "dxf" | "dwg" | "pdf" | "unknown";
+  format?: "pdf";
 };
 
 export type SampleDrawing = {

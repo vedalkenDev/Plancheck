@@ -14,22 +14,26 @@ This is a **pre-submission audit**. It is not a stamp, not municipal approval, a
 - **Repo:** [github.com/vedalkenDev/Plancheck](https://github.com/vedalkenDev/Plancheck) is the live line. Dark dashboard is the UI: Plancheck left, Vedalken Dev right, drawing on the left third, analysis on the rest. Do not restore the cream paper canvas.
 - **Flow:** upload a council PDF → pass/fail checklist + annotated PDF. Notes pack into empty paper around the drawing.
 - **Downloads:** checklist as `.txt` (printable). Never ship Markdown as the user-facing checklist. Annotated output is the same PDF with fixtures in empty space on the sheet.
-- **Copy:** say “drawing” and “checklist”. Do not say DXF, MTEXT, or layer names in the UI.
+- **Copy:** say “drawing” and “checklist”. Use plain language for drawing features.
 - **Occupancy:** read from the drawing. Never hardcode one class for every upload. H4 is a dwelling; G1 can be medical offices; A20 is a *regulation*, not an occupancy class.
 
 ## Proven engine pipeline
 
 ```
-PDF (vector plot from CAD)
-    → reconstruct printed notes + wall paths
+Council PDF (vector or scan)
+    → reconstruct printed notes + wall paths, run OCR on scanned content
     → occupy the plan as a block, pack notes into empty paper
     → route via Council of Six SANS index (part letter → PDF → headings; do not ingest the whole pack)
-    → PASSED / FAILED(+ADJUST) + on-sheet note cards (overflow page only if a pocket will not fit)
+    → PASSED / FAILED / REVIEW REQUIRED + annotated PDF with paginated notes
 ```
 
-Annotation layers (preview, not UI jargon): `COUNCIL_CHECK`, `WIN_SCHED`, `COUNCIL_FIXES`, `WINDOW_DIMS`.
+Plancheck accepts only PDF drawings. It audits the set as a whole. Switching sheets changes the preview. Keep notes off the floor plan and use separate notes pages when raster images or incomplete path data make placement uncertain. Regression tests read the public PDF samples.
 
-**This browser MVP** imports PDF and exports PDF. A council set is the whole PDF: every sheet’s notes are audited together; sheet tabs only change the preview. CAD parsers remain as fixtures for tests under `fixtures/cad`, not in the sample list. Do not put failed-check cards on the floor plan.
+## Source locations and measurements
+
+Keep the original PDF lines with their one-based page numbers. Regions are fractions of the displayed page measured from its top left. Vector text uses the PDF viewport transform. OCR boxes already refer to the rendered image. Preserve repeated lines on different pages even when the search text is deduplicated.
+
+Resolve widths, heights and stair measurements within each sheet before combining the results. The courtyard and office sets in [sample sources](../public/samples/SOURCES.md) exercise the per-element results and cross-sheet conflicts. A printed percentage alone supplies no independently calculated value.
 
 ## SANS drawing rules (index, not the book)
 
@@ -71,14 +75,14 @@ Correct the engine if it diverges from these.
 - Occupancy **G1 medical offices** conversion (not H4).
 - **FAIL:** 130 vs 132 address; XA % missing; Part R soakpit; Part M stair dims; Part T fire notes; signatures / eng packs; stray titleblocks.
 
-## What still needs a CAD worker
+## PDF capabilities and remaining work
 
 | Capability | Browser now | Later |
 |---|---|---|
-| Read council PDF notes + wall paths | Yes | Scanned sheets |
+| Read council PDF notes + wall paths | Yes | Improve OCR accuracy |
 | Pack failed checks into empty paper | Yes | — |
 | Annotated **PDF** out | Yes | — |
-| Measure glazed area from window schedule sizes | Yes | Pane-by-pane CAD / anonymous PDF strokes |
+| Measure glazed area from window schedule sizes | Yes | Identify individual panes in PDF paths |
 | Measure stair riser and going from notes | Yes | Geometry |
-| Measure pane elevations from schedule notes (overall + each pane) | Yes | Pane-by-pane CAD geometry |
-| True window pane dimensions from geometry | Not yet | Better with CAD geometry |
+| Measure pane elevations from schedule notes (overall + each pane) | Yes | Match notes to individual panes |
+| True window pane dimensions from geometry | Not yet | Needs reliable PDF scale and path matching |

@@ -1,4 +1,4 @@
-import type { GeomEntity, Point } from "@/lib/cad/extract";
+import type { GeomEntity, Point } from "@/lib/pdf/types";
 import { getDocumentProxy, getResolvedPDFJS } from "unpdf";
 
 type PdfDoc = Awaited<ReturnType<typeof getDocumentProxy>>;
@@ -22,7 +22,7 @@ export async function extractPagePaths(
   pdf: PdfDoc,
   pageNumber: number,
   maxEntities = MAX_PAGE_PATHS,
-): Promise<{ geometry: GeomEntity[]; width: number; height: number }> {
+): Promise<{ safeForNotes: boolean; geometry: GeomEntity[]; width: number; height: number }> {
   const pdfjs = await getResolvedPDFJS();
   const ops = pdfjs.OPS;
   const page = await pdf.getPage(pageNumber);
@@ -31,12 +31,18 @@ export async function extractPagePaths(
   const geometry: GeomEntity[] = [];
   const stack: Matrix[] = [];
   let ctm: Matrix = IDENTITY;
+  const imageOps = new Set(Object.entries(ops)
+    .filter(([name]) => /^paint.*Image|^shadingFill/.test(name))
+    .map(([, value]) => value));
+  let safeForNotes = page.rotate === 0 && page.view[0] === 0 && page.view[1] === 0;
 
   for (let i = 0; i < list.fnArray.length; i += 1) {
     if (geometry.length >= maxEntities) {
+      safeForNotes = false;
       break;
     }
     const fn = list.fnArray[i];
+    if (imageOps.has(fn)) safeForNotes = false;
     const args = list.argsArray[i] as unknown[];
     if (fn === ops.save) {
       stack.push(ctm);
@@ -72,6 +78,7 @@ export async function extractPagePaths(
     }
     const packed = firstPacked(args[1]);
     if (!packed) {
+      safeForNotes = false;
       continue;
     }
     const shapes = decodePath(packed, ctm);
@@ -98,7 +105,7 @@ export async function extractPagePaths(
     }
   }
 
-  return { geometry, width: viewport.width, height: viewport.height };
+  return { safeForNotes, geometry, width: viewport.width, height: viewport.height };
 }
 
 function firstPacked(value: unknown): ArrayLike<number> | null {

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
+import { extractText } from "unpdf";
 import { PDFDocument } from "pdf-lib";
-import { auditFromDrawing } from "../cad/audit-from-drawing";
-import { extractDrawing } from "../cad/extract";
-import { geometryBounds } from "../cad/preview";
+import { auditFromDrawing } from "./audit-from-drawing";
+import { geometryBounds } from "./geometry";
 import { extractPdf, nameSheet, type ExtractProgress } from "./extract";
 import {
   marineDriveGlyphPdf,
@@ -15,7 +15,6 @@ import {
   thinFloorplanPdf,
   windowPaneNotesPdf,
 } from "./fixture";
-import { plotDrawingPdf } from "./plot";
 import { stampPdf } from "./stamp";
 import { reconstructPdfLines } from "./text";
 
@@ -131,7 +130,7 @@ describe("pdf council set", () => {
     );
   });
 
-  it("reads the plotted Marine Drive DXF sheet as a council PDF", async () => {
+  it("reads the plotted Marine Drive sheet as a council PDF", async () => {
     const bytes = loadSample("marine-drive.pdf");
     const extract = await extractPdf("marine-drive.pdf", bytes);
     const audit = auditFromDrawing("marine-drive.pdf", extract);
@@ -154,19 +153,6 @@ describe("pdf council set", () => {
     const extract = await extractPdf("woodshed-plan.pdf", bytes);
     assert.ok((extract.entityCounts.POLYLINE ?? 0) > 100);
     assert.ok(extract.strings.length > 20);
-  });
-
-  it("plots a DXF and still recovers occupancy after a glyph-split plot", async () => {
-    const dxf = readFileSync("fixtures/cad/marine-drive.dxf");
-    const extract = extractDrawing(
-      "marine-drive.dxf",
-      dxf.buffer.slice(dxf.byteOffset, dxf.byteOffset + dxf.byteLength),
-    );
-    const bytes = await plotDrawingPdf(extract, { splitGlyphs: true });
-    const pdf = await extractPdf("marine-drive-plot.pdf", bytes);
-    const audit = auditFromDrawing("marine-drive-plot.pdf", pdf);
-    assert.equal(audit.occupancy, "H4");
-    assert.match(audit.address, /69 Marine Drive/);
   });
 
   it("measures glazed area from a plotted window schedule instead of trusting the XA notes", async () => {
@@ -242,6 +228,50 @@ describe("pdf council set", () => {
     assert.ok(annotated.getPageCount() >= 2);
   });
 
+  it("flags unreadable sheets even when the rest of the set is readable", async () => {
+    const extract = await extractPdf("notes.pdf", await marineDriveNotesPdf());
+    extract.sheets.push({ name: "Scan", strings: [], geometry: [], texts: [] });
+    extract.sheets.push({ ...extract.sheets[0], ocrFailed: true });
+    const audit = auditFromDrawing("set.pdf", extract);
+    assert.ok(audit.review?.some((row) => /No text.*sheet 2/.test(row.detail)));
+    assert.ok(audit.review?.some((row) => /OCR failed on sheet 3/.test(row.detail)));
+  });
+
+  it("preserves dimensions and comparison signs on vector annotations", async () => {
+    const bytes = await marineDriveNotesPdf();
+    const extract = await extractPdf("notes.pdf", bytes);
+    const audit = auditFromDrawing("notes.pdf", extract);
+    audit.failed = [{
+      id: "units", part: "M", check: "Dimensions", status: "fail",
+      detail: "7.05 m² · 600 × 1200 mm", adjust: "Riser ≤ 200 mm, going ≥ 250 mm",
+    }];
+    const { text } = await extractText(await stampPdf(bytes, audit, extract));
+    assert.match(text[0], /7\.05 m² · 600 × 1200 mm/);
+    assert.match(text[0], /Riser ≤ 200 mm, going ≥ 250 mm/);
+  });
+
+  it("paginates all overflow findings and keeps warnings and review instructions", async () => {
+    const bytes = await marineDriveNotesPdf();
+    const audit = auditFromDrawing("notes.pdf", await extractPdf("notes.pdf", bytes));
+    audit.warnings = ["Verify OCR", "Check schedule"];
+    audit.failed = Array.from({ length: 19 }, (_, index) => ({
+      id: `issue-${index}`, part: "M", check: `Stair ${index}`, status: "fail",
+      detail: "Check 7.05 m²", adjust: `Flight ${index} · riser ≤ 200 mm, going ≥ 250 mm`,
+    }));
+    audit.review = [{ ...audit.failed[0], id: "manual", status: "review", adjust: "Verify manually" }];
+    const stamped = await stampPdf(bytes, audit);
+    const pdf = await PDFDocument.load(stamped);
+    assert.ok(pdf.getPageCount() >= 4);
+    const form = pdf.getForm();
+    for (const row of [...audit.failed, ...audit.review]) {
+      assert.equal(form.getTextField(`plancheck.${row.status}.${row.id}`).getText(), row.adjust);
+    }
+    const { text } = await extractText(stamped, { mergePages: true });
+    for (const warning of audit.warnings) assert.ok(text.includes(warning));
+    assert.match(text, /Review required/);
+    assert.equal(text.match(/Check 7\.05 m²/g)?.length, 20);
+  });
+
   it("reports extract progress once per sheet", async () => {
     const bytes = await marineDriveSetPdf();
     const seen: ExtractProgress[] = [];
@@ -261,6 +291,7 @@ describe("pdf council set", () => {
     const extract = await extractPdf("747-villa.pdf", bytes, { maxEntities: 3 });
     const strokes = extract.sheets[0].geometry.filter((entity) => entity.kind !== "text");
     assert.ok(strokes.length <= 3);
+    assert.equal(extract.sheets[0].safeForNotes, false);
   });
 
   it("measures stairs and windows from on-sheet dimensions on a thin floor plan", async () => {
@@ -282,13 +313,15 @@ describe("pdf council set", () => {
     assert.match(windows?.detail ?? "", /W1/);
   });
 
-  it("fails readable text when the PDF has no notes", async () => {
+  it("requires review when the PDF has no notes", async () => {
     const empty = await PDFDocument.create();
     empty.addPage();
     const bytes = await empty.save();
     const extract = await extractPdf("blank.pdf", bytes);
     const audit = auditFromDrawing("blank.pdf", extract);
-    assert.equal(audit.failed.some((row) => row.id === "readable-text"), true);
+    assert.equal(audit.review?.some((row) => row.id === "readable-text"), true);
+    assert.equal(audit.failed.length, 0);
+    assert.match(audit.verdict, /review required/i);
   });
 
   it("OCRs a flattened notes PDF the same way as the text layer", { timeout: 180_000 }, async () => {
@@ -298,11 +331,17 @@ describe("pdf council set", () => {
     const fromRaster = await extractPdf("marine-drive-notes-raster.pdf", rasterBytes);
     assert.equal(fromText.ocr, false);
     assert.equal(fromRaster.ocr, true);
+    assert.ok(fromRaster.texts.some((item) => item.page === 1 && item.source === "ocr" && item.region));
+    assert.equal(fromRaster.sheets[0].safeForNotes, false);
     assert.ok(fromRaster.strings.some((line) => /Occupancy H4 dwelling/i.test(line)));
     assert.ok(fromRaster.geometry.some((entity) => entity.kind === "text" && /H4/i.test(entity.value)));
 
     const textAudit = auditFromDrawing("marine-drive-notes.pdf", fromText);
     const rasterAudit = auditFromDrawing("marine-drive-notes-raster.pdf", fromRaster);
+    const stamped = await stampPdf(rasterBytes, rasterAudit, fromRaster);
+    const { text } = await extractText(stamped);
+    assert.doesNotMatch(text[0], /PLANCHECK/i);
+    assert.match(text[1], /PLANCHECK/i);
     assert.equal(rasterAudit.occupancy, "H4");
     assert.match(rasterAudit.address, /69 Marine Drive/);
     assert.equal(rasterAudit.occupancy, textAudit.occupancy);
@@ -339,4 +378,16 @@ describe("pdf text reconstruction", () => {
       ["Occ H4", "KITCHEN", "LOUNGE"],
     );
   });
+});
+
+it("still reads scanned notes behind an otherwise complete vector title block", { timeout: 180_000 }, async () => {
+  const pdf = await PDFDocument.load(loadSample("marine-drive-notes-raster.pdf"));
+  const page = pdf.getPage(0);
+  for (let n = 0; n < 6; n++) {
+    page.drawText(`Drawing reference ${n}`, { x: 650, y: 400 - n * 20, size: 10 });
+  }
+  const extract = await extractPdf("mixed.pdf", await pdf.save());
+  assert.ok(extract.texts.some(line => line.source === "vector" && line.value.includes("Drawing reference")));
+  assert.ok(extract.texts.some(line => line.source === "ocr" && line.value.includes("Marine Drive")));
+  assert.equal(auditFromDrawing("mixed.pdf", extract).occupancy, "H4");
 });

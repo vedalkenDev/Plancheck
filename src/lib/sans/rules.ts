@@ -1,14 +1,19 @@
-import type { CheckHow, FailedCheck, PassedCheck } from "@/data/types";
-import type { DrawingExtract } from "@/lib/cad/extract";
+import { drawingNote, parkingCheck, scheduleInDoubt } from "./drawing-notes";
+import { conflictingWindows, storeyObservations, windowObservations } from "./observations";
+import { evidenceIndex, sourceOf } from "@/lib/pdf/evidence";
+import type { CheckEvidence, Observation, CheckHow, FailedCheck, PassedCheck, ReviewCheck } from "@/data/types";
+import type { DrawingExtract, DrawingSheet } from "@/lib/pdf/types";
 import {
   describeCut,
-  readFenestration,
+  floorAreas,
+  findWindowTypes,
+  type FenestrationReading,
   suggestGlazingCuts,
   type StoreyFenestration,
 } from "@/lib/sans/fenestration";
 import { needsFirePartT, occupancyFromText } from "@/lib/sans/occupancy";
-import { MAX_RISER_MM, MIN_GOING_MM } from "@/lib/sans/stairs";
-import { readSheet, type SheetMeasure } from "@/lib/sans/sheet";
+import { MAX_RISER_MM, MIN_GOING_MM, readStairNotes } from "@/lib/sans/stairs";
+import type { SheetMeasure } from "@/lib/sans/sheet";
 import {
   describePanes,
   readWindowSchedule,
@@ -19,7 +24,7 @@ const ADDRESS =
   /\b(\d{1,5})\s+([A-Za-z][A-Za-z]+(?:\s+[A-Za-z][A-Za-z]+){0,3}\s+(?:Road|Rd|Drive|Dr|Street|St|Avenue|Ave|Lane|Ln|Way|Crescent|Close))\b/gi;
 const FENESTRATION = /fenestr|glaz|window|l\/g|xa\s*4|sans 204|not required/i;
 const FIRE_NOTES =
-  /part\s*t|fire[\s-]*protect|fire escape|hose\s*reel|emergency exit/i;
+  /\bpart\s*t\b|fire[\s-]*protect|fire escape|hose\s*reel|emergency exit/i;
 
 export type AuditContext = {
   filename: string;
@@ -28,23 +33,27 @@ export type AuditContext = {
   occupancy: string;
   occupancyNote: string;
   addresses: { number: string; street: string; full: string }[];
-  sheet?: SheetMeasure;
+  sources: { page: DrawingSheet | DrawingExtract; measurements: SheetMeasure }[];
+  windows: SheetMeasure["windows"];
+  fenestration: FenestrationReading;
 };
 
-type RuleResult =
+export type RuleResult =
   | { status: "skip" }
   | {
       status: "pass";
       detail: string;
       how?: CheckHow;
-      evidence?: FailedCheck["evidence"];
+      evidence?: CheckEvidence[];
+      observations?: Observation[];
     }
   | {
-      status: "fail";
+      status: "fail" | "review";
       detail: string;
       adjust: string;
       how?: CheckHow;
-      evidence?: FailedCheck["evidence"];
+      evidence?: CheckEvidence[];
+      observations?: Observation[];
     };
 
 type Rule = {
@@ -86,7 +95,7 @@ export const SANS_RULES: Rule[] = [
         return { status: "skip" };
       }
       return {
-        status: "fail",
+        status: "review",
         detail: "Very little readable title or note text on this drawing",
         adjust:
           "Export the drawing from your CAD software and upload that so Plancheck can read titles, notes, and schedules.",
@@ -165,19 +174,22 @@ export const SANS_RULES: Rule[] = [
           status: "fail",
           detail: "More than one project title on the set",
           adjust: "Replace leftover titleblocks so every sheet matches this project.",
-          evidence: titles.slice(0, 4).map((line) => ({
+          evidence: titles.map((line) => ({
             quote: line.value,
-            layer: line.layer,
           })),
         };
       }
       if (!titles.length) {
-        return { status: "skip" };
+        return {
+          status: "review",
+          detail: "No project title could be identified.",
+          adjust: "Check the titleblocks for a consistent project name.",
+        };
       }
       return {
         status: "pass",
         detail: "One project title found",
-        evidence: [{ quote: titles[0].value, layer: titles[0].layer }],
+        evidence: [{ quote: titles[0].value }],
       };
     },
   },
@@ -197,20 +209,16 @@ export const SANS_RULES: Rule[] = [
     id: "part-r",
     part: "R",
     check: "Stormwater",
-    run: (ctx) => {
-      if (/soak\s*pit|stormwater|storm water/i.test(ctx.blob)) {
-        return {
-          status: "pass",
-          detail: "Soakpit / stormwater noted",
-          evidence: quotes(ctx, /soak\s*pit|stormwater|storm water/i),
-        };
-      }
-      return {
-        status: "fail",
-        detail: "Stormwater / soakpit missing",
+    run: (ctx) => drawingNote(ctx, {
+      match: /\b(?:soak\s*pit|storm\s*water|part\s*r)\b/i,
+      supports: /\b(?:soak\s*pit|drain(?:age)?|outfall|attenuation|discharge|retention|channel|connection)\b/i,
+      detail: "Stormwater provision noted",
+      adjust: "Confirm the stormwater route and disposal point on the drawing.",
+      missing: {
+        status: "fail", detail: "Stormwater / soakpit missing",
         adjust: "Add Part R stormwater / soakpit information to the set.",
-      };
-    },
+      },
+    }),
   },
   {
     id: "part-m",
@@ -226,29 +234,36 @@ export const SANS_RULES: Rule[] = [
       if (!/pool|swimming/i.test(ctx.blob)) {
         return { status: "skip" };
       }
-      const barrier = sheetOf(ctx).poolBarrierMm;
-      const hasHeight =
-        (barrier !== undefined && barrier.value >= 1200) ||
-        /1\s*[.,]?\s*2\s*m|1200\s*mm/i.test(ctx.blob);
-      const hasGap = /100\s*mm/i.test(ctx.blob);
-      const hasGate = /self[-\s]?clos/i.test(ctx.blob);
-      if (/enclos/i.test(ctx.blob) && hasHeight && hasGap && hasGate) {
+      const pools = ctx.sources.filter(({ page }) =>
+        page.strings.some((line) => /pool|swimming/i.test(line)));
+      const observations: Observation[] = pools.map(({ page, measurements }, index) => {
+        const lines = page.texts.filter((line) => /pool|swimming|enclos|fence|barrier|gate|self[-\s]?clos|100\s*mm/i.test(line.value));
+        const notes = lines.map((line) => line.value).join("\n");
+        const barrier = measurements.poolBarrierMm;
+        const height = barrier && barrier.value >= 1200;
+        const complete = height && /enclos/i.test(notes) && /100\s*mm/i.test(notes) && /self[-\s]?clos/i.test(notes);
+        return {
+          label: pools.length > 1 ? `Pool notes ${index + 1}` : "Pool notes",
+          status: complete ? "pass" : "fail",
+          printed: notes,
+          evidence: lines.map(sourceOf),
+        };
+      });
+      const evidence = observations.flatMap((item) => item.evidence ?? []);
+      if (observations.length && observations.every((item) => item.status === "pass")) {
         return {
           status: "pass",
           detail: "Part D enclosure noted (≥1.2 m / 100 mm / self-closing gate)",
-          how: barrier ? "measured" : undefined,
-          evidence: quotes(ctx, /enclos|1\s*[.,]?\s*2|100\s*mm|self[-\s]?clos/i),
+          how: "measured", evidence, observations,
         };
       }
       return {
-        status: "fail",
-        detail: barrier
-          ? `Part D enclosure missing (${barrier.value} mm barrier drawn)`
-          : "Part D enclosure missing",
+        status: observations.some((item) => item.status === "pass") ? "review" : "fail",
+        detail: "Part D enclosure information incomplete on the pool sheets",
         adjust:
           "Add a Part D pool enclosure: barrier at least 1.2 m high, openings not more than 100 mm, and a self-closing / self-latching gate.",
-        how: barrier ? "measured" : undefined,
-        evidence: quotes(ctx, /pool|swimming/i),
+        evidence,
+        observations,
       };
     },
   },
@@ -256,141 +271,75 @@ export const SANS_RULES: Rule[] = [
     id: "part-k",
     part: "K",
     check: "Walls",
-    run: (ctx) => {
-      if (!/part\s*k|boundary wall/i.test(ctx.blob)) {
-        return { status: "skip" };
-      }
-      return {
-        status: "pass",
-        detail: "Boundary wall noted",
-        evidence: quotes(ctx, /part\s*k|boundary wall/i),
-      };
-    },
+    run: (ctx) => drawingNote(ctx, {
+      match: /\b(?:part\s*k|boundary wall)\b/i,
+      supports: /boundary wall/i, detail: "Boundary wall noted",
+      adjust: "Confirm the boundary wall details on the drawing.",
+    }),
   },
   {
     id: "part-s",
     part: "S",
     check: "Disabled access",
-    run: (ctx) => {
-      if (!/part\s*s|disabled|accessib|ramp|wheelchair/i.test(ctx.blob)) {
-        return { status: "skip" };
-      }
-      return {
-        status: "pass",
-        detail: "Access notes found",
-        evidence: quotes(ctx, /part\s*s|disabled|accessib|ramp|wheelchair/i),
-      };
-    },
+    run: (ctx) => drawingNote(ctx, {
+      match: /\b(?:part\s*s|disabled|accessible|accessibility|ramp|wheelchair)\b/i,
+      supports: /ramp|wheelchair access|accessible (?:route|toilet|entrance|parking)|disabled access/i,
+      detail: "Access notes found",
+      adjust: "Confirm the accessible route and facilities shown on the drawing.",
+    }),
   },
   {
     id: "part-t",
     part: "T",
     check: "Fire protection",
-    run: (ctx) => {
-      if (FIRE_NOTES.test(ctx.blob)) {
-        return {
-          status: "pass",
-          detail: "Fire notes found",
-          evidence: quotes(ctx, FIRE_NOTES),
-        };
-      }
-      if (!needsFirePartT(ctx.occupancy)) {
-        return { status: "skip" };
-      }
-      return {
-        status: "fail",
-        detail: "Part T fire notes not found",
-        adjust:
-          "Add Part T fire protection / escape notes required for this occupancy.",
-      };
-    },
+    run: (ctx) => drawingNote(ctx, {
+      match: FIRE_NOTES,
+      supports: /fire[\s-]*protection notes|fire escape|hose\s*reel|emergency exit/i,
+      detail: "Fire notes found",
+      adjust: "Verify the fire protection and escape provisions against the original sheet.",
+      missing: needsFirePartT(ctx.occupancy) ? {
+        status: "fail", detail: "Part T fire notes not found",
+        adjust: "Add Part T fire protection / escape notes required for this occupancy.",
+      } : undefined,
+    }),
   },
   {
     id: "part-o",
     part: "O",
     check: "Lighting",
-    run: (ctx) => partOLighting(ctx),
+    run: (ctx) => drawingNote(ctx, {
+      match: /\blighting\b/i,
+      supports: /\d+(?:\.\d+)?\s*w\s*\/\s*m(?:²|2)|lighting under cap/i,
+      measured: /(\d+(?:\.\d+)?)\s*w\s*\/\s*m(?:²|2)/i,
+      adjust: "Confirm the lighting power density in W/m².",
+    }),
   },
   {
     id: "parking",
     part: "Zoning",
     check: "Parking",
-    run: (ctx) => {
-      const parking = sheetOf(ctx).parking;
-      if (parking) {
-        return {
-          status: "pass",
-          detail: parking.quote,
-          how: "measured",
-          evidence: [{ quote: parking.quote }],
-        };
-      }
-      const match = ctx.blob.match(/parking[^\n]{0,48}/i);
-      if (!match) {
-        return { status: "skip" };
-      }
-      if (
-        /\d+\s*\/\s*\d+|\d+\s*(bays|provided)/i.test(match[0]) ||
-        /\d+/.test(match[0])
-      ) {
-        return {
-          status: "pass",
-          detail: match[0].replace(/\s+/g, " ").trim(),
-          evidence: [{ quote: match[0].replace(/\s+/g, " ").trim() }],
-        };
-      }
-      return { status: "skip" };
-    },
+    run: parkingCheck,
   },
   {
     id: "coverage",
     part: "Zoning",
     check: "Coverage",
-    run: (ctx) => {
-      const coverage = sheetOf(ctx).coveragePct;
-      if (coverage) {
-        return {
-          status: "pass",
-          detail: coverage.quote,
-          how: "measured",
-          evidence: [{ quote: coverage.quote }],
-        };
-      }
-      const match = ctx.blob.match(/coverage[^\n]{0,40}/i);
-      if (!match) {
-        return { status: "skip" };
-      }
-      return {
-        status: "pass",
-        detail: match[0].replace(/\s+/g, " ").trim(),
-        evidence: [{ quote: match[0].replace(/\s+/g, " ").trim() }],
-      };
-    },
+    run: (ctx) => drawingNote(ctx, {
+      match: /\bcoverage\b/i, supports: /(?:under|within|below)\s+(?:the\s+)?(?:limit|\d+(?:\.\d+)?\s*%)/i,
+      measured: /coverage[^%\d]*(\d+(?:\.\d+)?)\s*%/i,
+      adjust: "Compare the proposed coverage with the permitted limit.",
+    }),
   },
   {
     id: "site-area",
     part: "A",
     check: "Site area",
-    run: (ctx) => {
-      const area = sheetOf(ctx).siteAreaM2;
-      if (area) {
-        return {
-          status: "pass",
-          detail: area.quote,
-          how: "measured",
-          evidence: [{ quote: area.quote }],
-        };
-      }
-      const match = ctx.blob.match(/site\s*area[^\n]{0,32}/i);
-      if (!match) {
-        return { status: "skip" };
-      }
-      return {
-        status: "pass",
-        detail: match[0].replace(/\s+/g, " ").trim(),
-        evidence: [{ quote: match[0].replace(/\s+/g, " ").trim() }],
-      };
-    },
+    run: (ctx) => drawingNote(ctx, {
+      match: /\bsite\s*area\b/i,
+      supports: /site\s*area\s*[:=]?\s*[1-9]\d*(?:\.\d+)?\s*m(?:²|2)/i,
+      measured: /site\s*area\s*[:=]?\s*(\d+(?:\.\d+)?)\s*m(?:²|2)/i,
+      adjust: "Confirm the site area in square metres on the titleblock.",
+    }),
   },
   {
     id: "signatures",
@@ -405,9 +354,8 @@ export const SANS_RULES: Rule[] = [
         return {
           status: "pass",
           detail: "Name found near signature fields",
-          evidence: sigLines.slice(0, 3).map((line) => ({
+          evidence: sigLines.map((line) => ({
             quote: line.value,
-            layer: line.layer,
           })),
         };
       }
@@ -415,9 +363,8 @@ export const SANS_RULES: Rule[] = [
         status: "fail",
         detail: sigLines.length ? "Blank" : "Not found on the drawing",
         adjust: "Obtain owner and competent-person signatures.",
-        evidence: sigLines.slice(0, 3).map((line) => ({
+        evidence: sigLines.map((line) => ({
           quote: line.value,
-          layer: line.layer,
         })),
       };
     },
@@ -426,54 +373,77 @@ export const SANS_RULES: Rule[] = [
     id: "eng-packs",
     part: "A19",
     check: "Engineering packs",
-    run: (ctx) => {
-      if (!/engineer/i.test(ctx.blob)) {
-        return { status: "skip" };
-      }
-      if (/attach|outstanding|to follow|to submit/i.test(ctx.blob)) {
-        return {
-          status: "fail",
-          detail: "To attach",
-          adjust: "Attach the outstanding engineering packs to the submission.",
-          evidence: quotes(ctx, /engineer/i),
-        };
-      }
-      return {
-        status: "pass",
-        detail: "Engineering noted",
-        evidence: quotes(ctx, /engineer/i),
-      };
-    },
+    run: (ctx) => drawingNote(ctx, {
+      match: /engineer/i, supports: /\battached\b/i,
+      pending: /\b(?:to attach|outstanding|to follow|to submit|not attached)\b/i,
+      detail: "Engineering packs marked attached",
+      adjust: "Confirm the engineering packs are attached to this submission.",
+    }),
   },
 ];
 
 function partNWindows(ctx: AuditContext): RuleResult {
-  const sheet = sheetOf(ctx);
-  const reading = readWindowSchedule(ctx.blob, sheet.windows);
-  const hasWindows = /window|fenestr|glaz/i.test(ctx.blob) || sheet.windows.length > 0;
+  const reading = readWindowSchedule(ctx.blob, ctx.windows, ctx.sources.map(({ page }) => page.strings.join("\n")));
+  const hasWindows = /window|fenestr|glaz/i.test(ctx.blob) || ctx.windows.length > 0;
   const measured = reading.overall.length > 0 || reading.panes.length > 0;
   const evidence = quotes(
     ctx,
     /window schedule|W\d{1,2}|panes?|sashes?|fixed|openable|casement|\d+\s*[x×]\s*\d+/i,
   );
 
-  if (reading.overall.length && reading.panes.length && !reading.missingPaneTypes.length) {
+  const missingOverall = reading.types.filter((type) => !reading.overall.some((unit) => unit.type === type));
+  const conflicts = conflictingWindows(ctx.windows);
+  const missingTypes = new Set<string>();
+  const observations = ctx.sources.flatMap(({ page, measurements }) => {
+    const local = readWindowSchedule(page.strings.join("\n"), measurements.windows);
+    for (const type of local.missingPaneTypes) missingTypes.add(type);
+    return windowObservations(local, measurements.windows, conflicts, page.texts.map(sourceOf));
+  });
+  if (conflicts.length) {
+    return {
+      status: "review",
+      detail: `Conflicting window schedule entries for ${conflicts.join(", ")}.`,
+      adjust: "Confirm the dimensions and quantities for each type across the set.",
+      evidence,
+      observations,
+      how: "measured",
+    };
+  }
+  if (reading.overall.length && missingOverall.length) {
+    return {
+      status: "review",
+      detail: `Overall sizes could not be confirmed for ${missingOverall.join(", ")}.`,
+      adjust: "Check every named window type against the schedule before using its totals.",
+      evidence,
+      observations,
+    };
+  }
+  const missing = [...missingTypes];
+  if (scheduleInDoubt(ctx.extract.texts)) {
+    return {
+      status: "review", detail: "Window schedule could not be confirmed.",
+      adjust: "Check the schedule and confirm each type and its pane dimensions.", evidence, observations,
+    };
+  }
+  if (reading.overall.length && reading.panes.length && !missing.length) {
     return {
       status: "pass",
       detail: describePanes(reading),
       how: measured ? "measured" : "notes",
       evidence,
+      observations,
     };
   }
 
-  if (reading.overall.length && reading.missingPaneTypes.length) {
-    const span = typeSpan(reading.missingPaneTypes);
+  if (reading.overall.length && missing.length) {
+    const span = typeSpan(missing);
     return {
       status: "fail",
       detail: `${span} overall sizes drawn, pane elevations missing`,
       adjust: `Add each pane width × height on the ${span} type elevation — overall size and every pane (fixed, openable, casement) in free space on the sheet.`,
       how: "measured",
       evidence,
+      observations,
     };
   }
 
@@ -488,7 +458,7 @@ function partNWindows(ctx: AuditContext): RuleResult {
     };
   }
 
-  if (reading.hasSchedule && reading.types.length) {
+  if (reading.hasSchedule && reading.types.length && /unit sizes drawn/i.test(ctx.blob)) {
     return {
       status: "pass",
       detail: `${typeSpan(reading.types)} with unit sizes drawn`,
@@ -517,17 +487,84 @@ function partNWindows(ctx: AuditContext): RuleResult {
 }
 
 function partMStairs(ctx: AuditContext): RuleResult {
-  const stairs = sheetOf(ctx).stairs;
-  const hasStair =
-    /stair/i.test(ctx.blob) ||
-    stairs.source === "dimension" ||
-    stairs.source === "plotted";
-  const evidence = quotes(ctx, /stair|riser|going|tread|\b\d{3}\b/i);
-  const how: CheckHow =
-    stairs.source === "dimension" || stairs.source === "plotted" || stairs.source === "label"
-      ? "measured"
-      : "notes";
+  const flights = stairReadings(ctx);
+  const results = flights.map(({ stairs, hasStair }) => checkStair(stairs, hasStair));
+  const observations: Observation[] = flights.map(({ stairs, evidence, label }, i) => {
+    const sizes = [
+      stairs.riserMm === undefined ? "" : `${stairs.riserMm} mm riser`,
+      stairs.goingMm === undefined ? "" : `${stairs.goingMm} mm going`,
+    ].filter(Boolean).join(", ");
+    return {
+      label: label || `Flight ${i + 1}`,
+      status: results[i].status,
+      evidence,
+      ...(stairs.source === "plotted" ? { calculated: sizes } : { printed: sizes || undefined }),
+    };
+  });
+  const evidence = flights.flatMap((flight) => flight.evidence);
+  const unresolved = results.filter((row) => row.status !== "pass");
+  const detail = results.flatMap((row, i) => {
+    if (unresolved.length && row.status === "pass") return [];
+    return [results.length > 1 ? `${observations[i].label} · ${row.detail}` : row.detail];
+  }).join(" · ");
+  if (unresolved.length) {
+    return {
+      status: unresolved.some((row) => row.status === "fail") ? "fail" : "review",
+      detail,
+      adjust: [...new Set(unresolved.map((row) => row.adjust))].join(" "),
+      how: unresolved.some((row) => row.how === "measured") ? "measured" : "notes",
+      evidence,
+      observations: evidence.length ? observations : undefined,
+    };
+  }
+  return { status: "pass", detail, how: "measured", evidence, observations };
+}
 
+function stairReadings(ctx: AuditContext) {
+  const flights: {
+    stairs: SheetMeasure["stairs"];
+    hasStair: boolean;
+    label?: string;
+    evidence: CheckEvidence[];
+  }[] = [];
+  for (const { page, measurements } of ctx.sources) {
+    const labels = page.texts.filter((text) => /stair|riser|going|tread/i.test(text.value));
+    if (!labels.length) continue;
+    const before = flights.length;
+    for (const text of labels) {
+      for (const fragment of text.value.split(/(?=\bstairs?\b)/i)) {
+        const label = fragment.match(/\bstairs?\s+(?:[A-Z]\d*|\d+)\b(?!\s*mm)/i)?.[0];
+        const notes = readStairNotes(fragment);
+        if (label && !notes.length) {
+          // A named flight without a reading cannot inherit another flight's dimensions.
+          flights.push({ label, stairs: { source: "label" }, hasStair: true, evidence: [sourceOf(text)] });
+        }
+        for (const note of notes) {
+          flights.push({
+            label,
+            stairs: { ...note, source: "label" },
+            hasStair: true,
+            evidence: [sourceOf(text)],
+          });
+        }
+      }
+    }
+    if (flights.length > before) continue;
+    const { stairs } = measurements;
+    const evidence = page.texts.filter((text) => labels.includes(text) ||
+      [stairs.riserMm, stairs.goingMm].some((mm) => mm !== undefined && text.value.trim() === String(mm)));
+    flights.push({ stairs, hasStair: true, evidence: evidence.map(sourceOf) });
+  }
+  if (!flights.length) {
+    flights.push({ stairs: { source: "label" }, hasStair: false, evidence: [] });
+  }
+  return flights;
+}
+
+function checkStair(
+  stairs: SheetMeasure["stairs"],
+  hasStair: boolean,
+): Exclude<RuleResult, { status: "skip" }> {
   if (stairs.riserMm !== undefined && stairs.goingMm !== undefined) {
     const detail = `${stairs.riserMm} mm riser, ${stairs.goingMm} mm going`;
     const cuts: string[] = [];
@@ -540,14 +577,13 @@ function partMStairs(ctx: AuditContext): RuleResult {
       );
     }
     if (!cuts.length) {
-      return { status: "pass", detail, how: "measured", evidence };
+      return { status: "pass", detail, how: "measured" };
     }
     return {
       status: "fail",
       detail: `${detail} outside Part M (${MAX_RISER_MM} mm max riser, ${MIN_GOING_MM} mm min going)`,
       adjust: `Change the stair: ${cuts.join(" and ")}.`,
       how: "measured",
-      evidence,
     };
   }
 
@@ -559,26 +595,25 @@ function partMStairs(ctx: AuditContext): RuleResult {
       .filter((item): item is string => item !== null)
       .join(" and ");
     return {
-      status: "fail",
+      status: stairs.riserMm === undefined && stairs.goingMm === undefined ? "fail" : "review",
       detail:
         stairs.riserMm === undefined && stairs.goingMm === undefined
           ? "Stair dims missing"
           : `${missing} missing`,
       adjust: `Dimension the stair ${missing} in millimetres on the drawings (riser ≤ ${MAX_RISER_MM} mm, going ≥ ${MIN_GOING_MM} mm).`,
-      how: stairs.riserMm !== undefined || stairs.goingMm !== undefined ? how : "notes",
-      evidence,
+      how: stairs.riserMm !== undefined || stairs.goingMm !== undefined ? "measured" : "notes",
     };
   }
 
   return {
-    status: "fail",
-    detail: "Stair dimensions not found",
-    adjust: `Dimension stairs to Part M on the drawings: riser ≤ ${MAX_RISER_MM} mm and going ≥ ${MIN_GOING_MM} mm.`,
+    status: "review",
+    detail: "Confirm whether the project includes stairs",
+    adjust: `If present, dimension stairs to Part M on the drawings: riser ≤ ${MAX_RISER_MM} mm and going ≥ ${MIN_GOING_MM} mm.`,
   };
 }
 
 function xaFenestration(ctx: AuditContext): RuleResult {
-  const reading = readFenestration(ctx.blob, sheetOf(ctx).windows);
+  const reading = ctx.fenestration;
   const storeys = reading.storeys;
   const mentionsXa = /xa/i.test(ctx.blob);
   const mentions204 = /sans\s*204/i.test(ctx.blob);
@@ -587,18 +622,50 @@ function xaFenestration(ctx: AuditContext): RuleResult {
     /not required/i.test(ctx.blob);
   const evidence = [
     ...quotes(ctx, FENESTRATION),
-    ...reading.units.map((unit) => ({ quote: unit.quote })),
-  ].slice(0, 6);
+    ...quotes(ctx, /nett?\s*floor|floor\s*area|NFA|\bW\d{1,2}\b|\d+\s*[×x]\s*\d+/i),
+  ];
+  const conflicts = conflictingWindows(reading.units);
+  const floors = storeys.filter((row) => row.conflictingPercent || floorAreas(ctx.blob, row.storey).length > 1);
+  if (conflicts.length || floors.length) {
+    return {
+      status: "review",
+      detail: `Conflicting XA inputs for ${[...conflicts, ...floors.map((row) => row.storey)].join(", ")}.`,
+      adjust: "Reconcile the window schedule and nett floor areas before calculating glazing.",
+      evidence,
+    };
+  }
+  const observations = storeyObservations(reading);
+  const unsized = findWindowTypes(ctx.blob).filter((type) => !reading.units.some((unit) => unit.type === type));
+  if (reading.units.length && unsized.length) {
+    return {
+      status: "review",
+      detail: `XA calculation incomplete. Missing overall sizes for ${unsized.join(", ")}.`,
+      adjust: "Confirm dimensions and quantities for every listed window type.",
+      evidence,
+    };
+  }
+  const incomplete = storeys.filter((row) => row.glazedM2 !== undefined && row.measuredPercent === undefined);
+  if (reading.units.some((unit) => !unit.storey) || incomplete.length) {
+    return {
+      status: "review",
+      detail: "Window sizes found, but a storey or its nett floor area could not be verified.",
+      adjust: "Match each schedule entry to a storey and confirm the nett floor area for that storey.",
+      how: "measured",
+      evidence,
+      observations,
+    };
+  }
   const over = storeys.filter((row) => (effectivePercent(row) ?? 0) > 15);
   const mismatched = storeys.filter(printedDisagrees);
 
   if (over.length) {
-    if (mentions204 && !/not required/i.test(ctx.blob)) {
+    if (mentions204 && !mismatched.length && !usedTwenty && !/not required/i.test(ctx.blob)) {
       return {
         status: "pass",
         detail: `${over.map((row) => `${row.storey} ${showPercent(row)}%`).join(", ")} — SANS 204 noted`,
         how: reading.measured ? "measured" : undefined,
         evidence,
+        observations,
       };
     }
     const cuts = over
@@ -616,6 +683,7 @@ function xaFenestration(ctx: AuditContext): RuleResult {
       adjust: xaAdjust(cuts, reading.measured, mismatched.length > 0),
       how: reading.measured ? "measured" : undefined,
       evidence,
+      observations,
     };
   }
 
@@ -627,27 +695,19 @@ function xaFenestration(ctx: AuditContext): RuleResult {
         "Correct the XA percentages on the sheet to the window-schedule measurement. Do not lodge a titleblock figure that disagrees with the schedule.",
       how: "measured",
       evidence,
+      observations,
     };
   }
 
   const hasPercent = storeys.some((row) => effectivePercent(row) !== undefined);
   if ((mentionsXa || /fenestr/i.test(ctx.blob)) && !hasPercent) {
-    if (reading.measured) {
-      return {
-        status: "fail",
-        detail: `Window sizes measured (${reading.glazedM2.toFixed(2)} m² glazed) but nett floor per storey is missing`,
-        adjust:
-          "Add nett floor area per storey so Plancheck can finish XA 4.4.4 (glazed area ÷ nett floor). If a storey is over 15%, SANS 204 is required.",
-        how: "measured",
-        evidence,
-      };
-    }
     return {
       status: "fail",
       detail: "Fenestration % missing",
       adjust:
         "Complete XA 4.4.4 with fenestration percentages per storey (glazed area ÷ nett floor). If a storey is over 15%, SANS 204 is required.",
       evidence,
+      observations,
     };
   }
 
@@ -667,6 +727,7 @@ function xaFenestration(ctx: AuditContext): RuleResult {
       adjust:
         "Use 15% of nett floor per storey. Over 15% is SANS 204 — never “under 20% so XA not required.”",
       evidence,
+      observations,
     };
   }
 
@@ -680,6 +741,7 @@ function xaFenestration(ctx: AuditContext): RuleResult {
       : "Noted on the drawing (≤15% path)",
     how: reading.measured ? "measured" : undefined,
     evidence,
+    observations,
   };
 }
 
@@ -719,74 +781,67 @@ function xaAdjust(cuts: string[], measured: boolean, mismatched: boolean) {
   return `${action} Do not treat “under 20%” as XA not required.${extra}`;
 }
 
-function partOLighting(ctx: AuditContext): RuleResult {
-  const lighting = sheetOf(ctx).lightingWm2;
-  if (lighting) {
-    return {
-      status: "pass",
-      detail: `${lighting.value} W/m²`,
-      how: "measured",
-      evidence: [{ quote: lighting.quote }],
-    };
-  }
-  if (/w\s*\/\s*m/i.test(ctx.blob) || /lighting/i.test(ctx.blob)) {
-    return {
-      status: "pass",
-      detail: /w\s*\/\s*m/i.test(ctx.blob) ? "W/m² noted" : "Lighting noted",
-      evidence: quotes(ctx, /lighting|w\s*\/\s*m/i),
-    };
-  }
-  return { status: "skip" };
-}
-
-function sheetOf(ctx: AuditContext): SheetMeasure {
-  return ctx.sheet ?? readSheet(ctx.extract);
-}
-
 export function evaluateRules(ctx: AuditContext) {
   const passed: PassedCheck[] = [];
   const failed: FailedCheck[] = [];
-  const withSheet = { ...ctx, sheet: sheetOf(ctx) };
+  const review: ReviewCheck[] = [];
+  const locate = evidenceIndex(ctx.extract.texts);
 
+  // An unreadable sheet cannot substantiate claims about missing drawing content.
+  const readable = Boolean(ctx.blob.trim());
   for (const rule of SANS_RULES) {
-    const result = rule.run(withSheet);
+    if (!readable && rule.id !== "readable-text") continue;
+    const result = rule.run(ctx);
     if (result.status === "skip") {
       continue;
     }
+    const evidence = locate(result.evidence);
     if (result.status === "pass") {
-      passed.push({
+      const check = {
         id: rule.id,
         part: rule.part,
         check: rule.check,
         detail: result.detail,
-        status: "pass",
         clause: CLAUSE[rule.id],
         how: result.how ?? "notes",
-        evidence: result.evidence,
-      });
+        evidence,
+        observations: result.observations,
+      };
+      if (evidence.some(item => item.source === "ocr" && (item.confidence ?? 100) < 70)) {
+        review.push({
+          ...check, status: "review",
+          adjust: "Check the low-confidence OCR text against the original sheet before accepting this result.",
+        });
+      } else {
+        passed.push({ ...check, status: "pass" });
+      }
       continue;
     }
-    failed.push({
+    const row = {
       id: rule.id,
       part: rule.part,
       check: rule.check,
       detail: result.detail,
-      status: "fail",
       adjust: result.adjust,
       clause: CLAUSE[rule.id],
       how: result.how ?? "notes",
-      evidence: result.evidence,
-    });
+      evidence,
+      observations: result.observations,
+    };
+    if (result.status === "review") {
+      review.push({ ...row, status: "review" });
+    } else {
+      failed.push({ ...row, status: "fail" });
+    }
   }
 
-  return { passed, failed };
+  return { passed, failed, review };
 }
 
 function quotes(ctx: AuditContext, pattern: RegExp) {
   return ctx.extract.texts
     .filter((line) => pattern.test(line.value))
-    .slice(0, 4)
-    .map((line) => ({ quote: line.value, layer: line.layer }));
+    .map(sourceOf);
 }
 
 function hasSignedName(value: string) {

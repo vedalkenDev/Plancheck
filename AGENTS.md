@@ -7,3 +7,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## Keep the main conversation concise
+
+For substantial Plancheck tasks, delegate the investigation, implementation and verification to one Codex subagent using `gpt-6.3-astra`. Keep large file reads and logs in the subagent's context. Ask it to return a short summary of changes, test results and unresolved issues. The parent reviews the relevant changes and reports the outcome. Subagents should work directly without further delegation.

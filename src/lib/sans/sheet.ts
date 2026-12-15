@@ -1,4 +1,4 @@
-import type { DrawingExtract, GeomEntity, Point } from "@/lib/cad/extract";
+import type { DrawingExtract, GeomEntity, Point } from "@/lib/pdf/types";
 import { parseWindowUnits, type WindowUnit } from "@/lib/sans/fenestration";
 import { MAX_RISER_MM, MIN_GOING_MM, readStairs, type StairReading } from "@/lib/sans/stairs";
 
@@ -38,10 +38,6 @@ export type SheetMeasure = {
   dims: SheetDim[];
   stairs: SheetStairs;
   windows: WindowUnit[];
-  siteAreaM2?: { value: number; quote: string };
-  coveragePct?: { value: number; quote: string };
-  parking?: { quote: string; provided?: number; required?: number };
-  lightingWm2?: { value: number; quote: string };
   poolBarrierMm?: { value: number; quote: string };
 };
 
@@ -59,10 +55,6 @@ export function readSheet(extract: DrawingExtract): SheetMeasure {
     dims,
     stairs: stairsFromSheet(texts, dims, readStairs(blob), scale, extract.geometry),
     windows: windowsFromSheet(texts, dims, blob),
-    siteAreaM2: readSiteArea(blob),
-    coveragePct: readCoveragePct(blob),
-    parking: readParking(blob),
-    lightingWm2: readLighting(blob),
     poolBarrierMm: readPoolBarrier(texts, dims, blob),
   };
 }
@@ -315,63 +307,6 @@ function goingFromPlot(geometry: GeomEntity[], scale: SheetScale) {
   return best?.mm;
 }
 
-function readSiteArea(blob: string) {
-  const match = blob.match(/site\s*area[^\n]{0,32}?(\d+(?:\.\d+)?)\s*m(?:2|²)?/i);
-  if (!match) {
-    return undefined;
-  }
-  const value = Number.parseFloat(match[1]);
-  if (!Number.isFinite(value) || value <= 0) {
-    return undefined;
-  }
-  return { value, quote: match[0].replace(/\s+/g, " ").trim() };
-}
-
-function readCoveragePct(blob: string) {
-  const match = blob.match(/coverage[^\n]{0,40}?(\d+(?:\.\d+)?)\s*%/i);
-  if (!match) {
-    return undefined;
-  }
-  const value = Number.parseFloat(match[1]);
-  if (!Number.isFinite(value)) {
-    return undefined;
-  }
-  return { value, quote: match[0].replace(/\s+/g, " ").trim() };
-}
-
-function readParking(blob: string) {
-  const match = blob.match(/parking[^\n]{0,48}/i);
-  if (!match) {
-    return undefined;
-  }
-  const quote = match[0].replace(/\s+/g, " ").trim();
-  const vs = quote.match(/(\d+)\s*(?:\/|provided\s*vs)\s*(\d+)/i);
-  if (vs) {
-    return {
-      quote,
-      provided: Number.parseInt(vs[1], 10),
-      required: Number.parseInt(vs[2], 10),
-    };
-  }
-  const one = quote.match(/(\d+)/);
-  if (!one) {
-    return undefined;
-  }
-  return { quote, provided: Number.parseInt(one[1], 10) };
-}
-
-function readLighting(blob: string) {
-  const match = blob.match(/(\d+(?:\.\d+)?)\s*w\s*\/\s*m/i);
-  if (!match) {
-    return undefined;
-  }
-  const value = Number.parseFloat(match[1]);
-  if (!Number.isFinite(value)) {
-    return undefined;
-  }
-  return { value, quote: match[0].replace(/\s+/g, " ").trim() };
-}
-
 function readPoolBarrier(texts: SheetText[], dims: SheetDim[], blob: string) {
   if (!/pool|swimming/i.test(blob)) {
     return undefined;
@@ -379,14 +314,14 @@ function readPoolBarrier(texts: SheetText[], dims: SheetDim[], blob: string) {
   const labels = texts.filter((text) => /pool|swimming|enclos|fence|barrier|gate/i.test(text.value));
   const nearby = dims.filter(
     (dim) =>
-      (dim.mm === 1200 || dim.mm === 100 || Math.abs(dim.mm - 1200) <= 5) &&
+      Math.abs(dim.mm - 1200) <= 5 &&
       labels.some((label) => dist(dim, label) < 160),
   );
-  const hit = nearby.find((dim) => dim.mm >= 1000) ?? nearby[0];
+  const hit = nearby[0];
   if (hit) {
     return { value: hit.mm, quote: hit.quote };
   }
-  const printed = blob.match(/1\s*[.,]?\s*2\s*m|1200\s*mm/i);
+  const printed = labels.map((label) => label.value).join("\n").match(/1\s*[.,]\s*2\s*m\b|1200\s*mm/i);
   if (printed) {
     return { value: 1200, quote: printed[0].replace(/\s+/g, " ").trim() };
   }

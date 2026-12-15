@@ -1,3 +1,4 @@
+import type { DrawingText } from "./types";
 import type { PdfLine } from "@/lib/pdf/text";
 import { uniqueLines } from "@/lib/pdf/text";
 import { getResolvedPDFJS } from "unpdf";
@@ -29,7 +30,7 @@ export function pageNeedsOcr(vectorLines: PdfLine[]) {
 
 export function ocrScale(width: number, height: number) {
   const longest = Math.max(width, height, 1);
-  return Math.max(0.5, Math.min(2.5, MAX_OCR_PX / longest));
+  return Math.min(2.5, MAX_OCR_PX / longest);
 }
 
 export function linesFromOcr(
@@ -40,13 +41,14 @@ export function linesFromOcr(
   const lines: PdfLine[] = [];
   for (const box of boxes) {
     const value = box.text.replace(/\s+/g, " ").trim();
-    if (!value || box.confidence < MIN_OCR_CONFIDENCE) {
+    if (!value || !Number.isFinite(box.confidence) || box.confidence < MIN_OCR_CONFIDENCE) {
       continue;
     }
     const width = Math.max(box.bbox.x1 - box.bbox.x0, 0) / scale;
     const height = Math.max(box.bbox.y1 - box.bbox.y0, 0) / scale;
     lines.push({
       value,
+      confidence: box.confidence,
       x: box.bbox.x0 / scale,
       y: pageHeight - box.bbox.y1 / scale,
       width,
@@ -61,9 +63,14 @@ export async function pageHasLargeRaster(pdf: PdfDoc, pageNumber: number) {
     const pdfjs = await getResolvedPDFJS();
     const page = await pdf.getPage(pageNumber);
     const list = await page.getOperatorList();
-    const paint = new Set([pdfjs.OPS.paintImageXObject].filter((op) => Number.isFinite(op)));
     for (let i = 0; i < list.fnArray.length; i += 1) {
-      if (!paint.has(list.fnArray[i])) {
+      const op = list.fnArray[i];
+      if (op === pdfjs.OPS.paintInlineImageXObject) {
+        const [image] = list.argsArray[i] as { width: number; height: number }[];
+        if (image.width * image.height >= LARGE_RASTER_PX) return true;
+        continue;
+      }
+      if (op !== pdfjs.OPS.paintImageXObject) {
         continue;
       }
       const key = String((list.argsArray[i] as unknown[])[0] ?? "");
@@ -121,15 +128,20 @@ export async function rasterPdfPage(
   if (!ctx) {
     throw new Error("canvas");
   }
-  await page.render({
-    canvas,
-    canvasContext: ctx,
-    viewport,
-  }).promise;
-  const image = await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("png"))), "image/png");
-  });
-  return { image, scale };
+  try {
+    await page.render({
+      canvas,
+      canvasContext: ctx,
+      viewport,
+    }).promise;
+    const image = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("png"))), "image/png");
+    });
+    return { image, scale };
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
 }
 
 function boxesFromBlocks(blocks: Array<{ paragraphs?: Array<{ lines?: TessLine[] }> }>): OcrBox[] {
@@ -158,3 +170,28 @@ function imageObject(page: { objs: ObjStore; commonObjs: ObjStore }, key: string
 type ObjStore = {
   get: (key: string, callback: (value: { width?: number; height?: number } | null) => void) => void;
 };
+
+// Compare in display coordinates so rotation and crop offsets are already resolved.
+export function mergePageText<T extends DrawingText>(texts: T[]): T[] {
+  const vectors = new Map<string, T[]>();
+  const key = (item: T) => item.page + ":" + item.value.toLowerCase().replace(/\s+/g, "");
+  for (const item of texts) {
+    if (item.source !== "vector") continue;
+    const id = key(item);
+    const matches = vectors.get(id) ?? [];
+    matches.push(item);
+    vectors.set(id, matches);
+  }
+  return texts.filter(item => {
+    const a = item.region;
+    if (item.source !== "ocr" || !a) return true;
+    return !vectors.get(key(item))?.some(vector => {
+      const b = vector.region;
+      if (!b) return false;
+      const width = Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left);
+      const height = Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top);
+      // OCR usually boxes just the ink. Require a majority of the smaller box.
+      return width > 0 && height > 0 && width * height > Math.min(a.width * a.height, b.width * b.height) / 2;
+    });
+  });
+}

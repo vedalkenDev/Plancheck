@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { auditFromDrawing } from "../cad/audit-from-drawing";
-import type { DrawingExtract } from "../cad/extract";
+import { auditFromDrawing } from "../pdf/audit-from-drawing";
+import type { DrawingExtract } from "../pdf/types";
 import { needsFirePartT } from "./occupancy";
 
 function extractFrom(lines: string[]): DrawingExtract {

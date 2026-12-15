@@ -15,8 +15,19 @@ type LabelTok = { kind: "label"; name: "riser" | "going" };
 type Tok = SizeTok | LabelTok;
 
 export function readStairs(blob: string): StairReading {
-  const tokens = tokenize(blob);
-  const reading: StairReading = {};
+  const readings = readStairNotes(blob);
+  return readings.length === 1 ? readings[0] : {};
+}
+
+/** Keep repeated labels and separate notes independent, even on a single line. */
+export function readStairNotes(blob: string): StairReading[] {
+  return blob.split(/\n|(?=\bstairs?\b)/i).flatMap(readLine);
+}
+
+function readLine(line: string): StairReading[] {
+  const tokens = tokenize(line);
+  const readings: StairReading[] = [];
+  let reading: StairReading | undefined;
 
   for (let i = 0; i < tokens.length; i += 1) {
     const token = tokens[i];
@@ -35,15 +46,15 @@ export function readStairs(blob: string): StairReading {
       continue;
     }
     size.used = true;
-    if (token.name === "riser" && reading.riserMm === undefined) {
-      reading.riserMm = size.mm;
+    const key = token.name === "riser" ? "riserMm" : "goingMm";
+    if (!reading || reading[key] !== undefined) {
+      reading = {};
+      readings.push(reading);
     }
-    if (token.name === "going" && reading.goingMm === undefined) {
-      reading.goingMm = size.mm;
-    }
+    reading[key] = size.mm;
   }
 
-  return reading;
+  return readings;
 }
 
 function tokenize(blob: string): Tok[] {

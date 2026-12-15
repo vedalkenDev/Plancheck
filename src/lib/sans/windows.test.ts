@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { auditFromDrawing } from "../cad/audit-from-drawing";
-import type { DrawingExtract } from "../cad/extract";
+import { auditFromDrawing } from "../pdf/audit-from-drawing";
+import type { DrawingExtract } from "../pdf/types";
 import { MARINE_DRIVE_NOTES, MEASURED_WINDOW_NOTES, WINDOW_PANE_NOTES } from "../pdf/fixture";
 import { parsePanes, readWindowSchedule } from "./windows";
 
@@ -85,6 +85,20 @@ describe("audit uses measured pane elevations", () => {
     assert.match(windows?.adjust ?? "", /pane width/);
     const xa = audit.failed.find((row) => row.id === "xa-fenestration");
     assert.ok(xa);
+  });
+
+  it("holds an incomplete schedule when another type has all its dimensions", () => {
+    const audit = auditFromDrawing("missing.pdf", extractFrom([
+      "Window schedule",
+      "Ground nett floor 100 m2",
+      "Ground W1 1800 x 1200 x2",
+      "panes 900 x 1200, 900 x 1200",
+      "W2",
+    ]));
+    for (const id of ["window-schedule", "xa-fenestration"]) {
+      const row = audit.review?.find((item) => item.id === id);
+      assert.match(row?.detail ?? "", /W2/);
+    }
   });
 
   it("keeps Marine Drive as unit sizes drawn when millimetres are not printed", () => {

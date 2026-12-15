@@ -23,6 +23,11 @@ describe("user-facing checklist copy", () => {
       occupancy: "H4",
       occupancyNote: "dwelling",
       verdict: "Close, not council-ready.",
+      warnings: ["Verify OCR", "Verify area"],
+      review: [{
+        id: "title", part: "A", check: "Title", status: "review",
+        detail: "Title unclear", adjust: "Compare project names",
+      }],
       passed: [
         {
           id: "part-m",
@@ -48,6 +53,8 @@ describe("user-facing checklist copy", () => {
       ],
     } satisfies AuditSample);
     assert.ok(report.includes(ENGINE_NOTE));
+    assert.match(report, /WARNINGS\nVerify OCR\nVerify area/);
+    assert.match(report, /REVIEW REQUIRED[\s\S]*Title unclear\nReview: Compare project names/);
     assert.match(report, /SANS 10400-M, measured/);
     assert.match(report, /SANS 10400-R, notes/);
   });

@@ -1,16 +1,13 @@
-import { CircleCheck, CircleX, ListChecks, type LucideIcon } from "lucide-react";
+import { FindingEvidence } from "./FindingEvidence";
+import { howLabel } from "@/lib/checklist";
+import { CircleAlert, CircleCheck, CircleX, ListChecks, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import type { FailedCheck, PassedCheck } from "@/data/types";
+import type { AuditSample, FailedCheck, PassedCheck } from "@/data/types";
 import { cn } from "cn";
 
-function howLabel(row: { clause?: string; how?: string }) {
-  const clause = row.clause ?? "SANS 10400";
-  return row.how === "measured" ? `${clause} · measured from the sheet` : `${clause} · from notes`;
-}
-
-export type ReviewTab = "passed" | "failed" | "changes";
+export type ReviewTab = "passed" | "failed" | "review" | "changes";
 
 export const REVIEW_TABS: {
   id: ReviewTab;
@@ -26,9 +23,15 @@ export const REVIEW_TABS: {
   },
   {
     id: "failed",
-    label: "Not approved",
+    label: "Failed",
     icon: CircleX,
     iconClass: "text-red-400",
+  },
+  {
+    id: "review",
+    label: "Review required",
+    icon: CircleAlert,
+    iconClass: "text-amber-500",
   },
   {
     id: "changes",
@@ -74,6 +77,7 @@ export function PassedList({ rows }: { rows: PassedCheck[] }) {
           </p>
           <p className="text-xs text-muted-foreground">{howLabel(row)}</p>
           <p className="text-sm text-muted-foreground">{row.detail}</p>
+          <FindingEvidence row={row} />
         </li>
       ))}
     </ul>
@@ -99,6 +103,30 @@ export function FailedList({ rows }: { rows: FailedCheck[] }) {
           </p>
           <p className="text-xs text-muted-foreground">{howLabel(row)}</p>
           <p className="text-sm text-muted-foreground">{row.detail}</p>
+          <FindingEvidence row={row} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function ReviewList({ audit }: { audit: AuditSample }) {
+  if (!audit.review?.length && !audit.warnings?.length) {
+    return <p className="py-3 text-sm text-muted-foreground">No additional review items.</p>;
+  }
+  return (
+    <ul className="divide-y text-sm">
+      {audit.review?.map((row) => (
+        <li key={row.id} className="space-y-1 py-3">
+          <p className="font-medium">{row.part} · {row.check}</p>
+          <p>{row.detail}</p>
+          <p className="text-muted-foreground">{row.adjust}</p>
+          <FindingEvidence row={row} />
+        </li>
+      ))}
+      {audit.warnings?.map((warning) => (
+        <li key={warning} className="py-3">
+          <span className="font-medium">Warning · </span>{warning}
         </li>
       ))}
     </ul>
@@ -135,6 +163,7 @@ export function ChangeList({
             </p>
             <p className="text-xs text-muted-foreground">{howLabel(row)}</p>
             <p className="text-sm text-muted-foreground">{row.adjust}</p>
+            <FindingEvidence row={row} />
           </div>
         </li>
       ))}

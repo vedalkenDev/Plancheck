@@ -176,11 +176,10 @@ describe("waitlist sheet results", () => {
 });
 
 describe("auth paths", () => {
-  it("keeps login, waitlist, logout, and wasm public", () => {
+  it("keeps login, waitlist, and logout public", () => {
     assert.equal(isPublicPath("/login"), true);
     assert.equal(isPublicPath("/waitlist"), true);
     assert.equal(isPublicPath("/auth/logout"), true);
-    assert.equal(isPublicPath("/wasm/libredwg/libredwg-web.js"), true);
     assert.equal(isPublicPath("/plancheck"), false);
     assert.equal(isPublicPath("/api/sans/pdf"), false);
   });
