@@ -4,24 +4,7 @@ import { DISCLAIMER, evidenceText, observationText, sourceLabel } from "@/lib/ch
 import { cardsFromAudit, layoutNoteCards, type PlacedCard } from "@/lib/pdf/space";
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 
-async function loadFont() {
-  const path = "/fonts/DejaVuSans.ttf";
-  if (typeof window === "undefined") {
-    return process.getBuiltinModule("node:fs").readFileSync(`public${path}`);
-  }
-  const response = await fetch(path);
-  if (!response.ok) throw new Error("Cannot load annotation font");
-  return new Uint8Array(await response.arrayBuffer());
-}
-
-export async function embedDrawingFont(pdf: PDFDocument) {
-  const [{ default: fontkit }, bytesForFont] = await Promise.all([
-    import("@pdf-lib/fontkit"),
-    loadFont(),
-  ]);
-  pdf.registerFontkit(fontkit);
-  return pdf.embedFont(bytesForFont, { subset: true, features: { liga: false } });
-}
+import { drawingHeader, embedDrawingFont, graphite } from "./identity";
 
 /** Only annotate pages with known occupied space. Paginate everything else. */
 export async function stampPdf(
@@ -50,7 +33,7 @@ export async function stampPdf(
   }
 
   if (remaining.length || audit.warnings?.length || audit.review?.length) {
-    drawNotes(pdf, audit, new Set(remaining.map((card) => card.id)), font);
+    await drawNotes(pdf, audit, new Set(remaining.map((card) => card.id)), font);
   }
   return pdf.save({ updateFieldAppearances: false });
 }
@@ -58,7 +41,7 @@ export async function stampPdf(
 function drawCard(page: PDFPage, item: PlacedCard, font: PDFFont) {
   const { rect, card } = item;
   const fail = card.id !== "verdict";
-  const ink = rgb(0.11, 0.1, 0.09);
+  const ink = graphite;
   const accent = fail ? rgb(0.72, 0.11, 0.11) : ink;
   const mute = rgb(0.42, 0.41, 0.4);
   const lines = wrap(font, card.body, 7.5, rect.w - 16);
@@ -103,10 +86,11 @@ function drawCard(page: PDFPage, item: PlacedCard, font: PDFFont) {
   return true;
 }
 
-function drawNotes(pdf: PDFDocument, audit: AuditSample, remaining: Set<string>, font: PDFFont) {
-  const ink = rgb(0.11, 0.1, 0.09);
+async function drawNotes(pdf: PDFDocument, audit: AuditSample, remaining: Set<string>, font: PDFFont) {
+  const ink = graphite;
   const red = rgb(0.72, 0.11, 0.11);
   const amber = rgb(0.55, 0.32, 0.02);
+  const header = await drawingHeader(pdf, "Drawing notes");
   const drawings = pdf.getPages();
   const linkInk = rgb(0.06, 0.31, 0.55);
   let page: PDFPage;
@@ -115,8 +99,8 @@ function drawNotes(pdf: PDFDocument, audit: AuditSample, remaining: Set<string>,
   function reserve(height: number) {
     if (y - height >= 42) return;
     page = pdf.addPage([595.28, 841.89]);
-    page.drawText("PLANCHECK  /  Drawing notes", { x: 48, y: 790, size: 15, font });
-    page.drawText(DISCLAIMER, { x: 48, y: 24, size: 8, font });
+    header(page);
+    page.drawText(`PlanCheck   /   ${DISCLAIMER}`, { x: 48, y: 24, size: 8, font });
     y = 758;
   }
 

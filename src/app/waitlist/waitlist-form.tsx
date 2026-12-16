@@ -1,6 +1,7 @@
 "use client";
 
 import { joinWaitlist, type JoinWaitlistState } from "@/app/waitlist/actions";
+import { ArrowRight } from "lucide-react";
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { useActionState } from "react";
@@ -17,7 +18,7 @@ export function WaitlistForm({ email = "" }: WaitlistFormProps) {
 
   if (state.success) {
     return (
-      <p className="text-sm leading-relaxed text-muted-foreground">{state.success}</p>
+      <p role="status" className="mt-6 text-sm leading-relaxed text-muted-foreground">{state.success}</p>
     );
   }
 
@@ -41,7 +42,8 @@ export function WaitlistForm({ email = "" }: WaitlistFormProps) {
       <FormField
         id="waitlist-email"
         name="email"
-        label="Email"
+        label="Work email"
+        placeholder="you@practice.co.za"
         type="email"
         defaultValue={email}
         autoComplete="email"
@@ -59,7 +61,6 @@ export function WaitlistForm({ email = "" }: WaitlistFormProps) {
         </p>
       ) : null}
       <Submit />
-      <p className="text-sm text-muted-foreground">One letter. No brochure.</p>
     </form>
   );
 }
@@ -73,7 +74,8 @@ function Submit() {
       type="submit"
       disabled={pending}
     >
-      {pending ? "Joining..." : "Put my name on the list"}
+      {pending ? "Joining..." : "Join the waitlist"}
+      <ArrowRight aria-hidden="true" />
     </Button>
   );
 }

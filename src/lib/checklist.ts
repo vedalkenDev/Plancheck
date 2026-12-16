@@ -4,7 +4,7 @@ export const DISCLAIMER =
   "Not a stamp. Not municipal approval. Competent person and owner signatures still required.";
 
 export const ENGINE_NOTE =
-  "Plancheck uses a SANS 10400 drawing-rule index, not the full book. Printed values come from drawing text. Calculated values use those inputs. Verify OCR against the original sheet.";
+  "PlanCheck uses a SANS 10400 drawing-rule index, not the full book. Printed values come from drawing text. Calculated values use those inputs. Verify OCR against the original sheet.";
 
 export function howLabel(row: Check) {
   const method = row.observations?.some((item) => item.calculated)
@@ -70,7 +70,7 @@ export function auditToReport(audit: AuditSample): string {
   ]);
 
   return [
-    "Plancheck",
+    "PlanCheck",
     audit.project,
     "",
     `Address: ${audit.address}`,

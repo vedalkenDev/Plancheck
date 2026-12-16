@@ -25,6 +25,11 @@ const bundle = await build({
 });
 const from = "src/app/globals.css";
 const { css } = await postcss([tailwind()]).process(await readFile(from, "utf8"), { from });
+const fonts = ["sans", "mono"].map(family => {
+  const name = family === "sans" ? "Geist" : "GeistMono";
+  return `@font-face{font-family:${name};src:url("/${name}.woff2");font-weight:100 900}
+    :root{--font-geist-${family}:${name}}`;
+}).join("\n");
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
 try {
   const page = await browser.newPage();
@@ -35,9 +40,17 @@ try {
   await page.route("**/*", route => {
     const pathname = new URL(route.request().url()).pathname;
     switch (pathname) {
-      case "/": return route.fulfill({ contentType: "text/html", body: `<!doctype html><html class="dark"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style><div id="app"></div><script type="module" src="/app.js"></script>` });
+      case "/": return route.fulfill({ contentType: "text/html", body: `<!doctype html><html class="dark"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${fonts}${css}</style><div id="app"></div><script type="module" src="/app.js"></script>` });
       case "/app.js": return route.fulfill({ contentType: "application/javascript", body: Buffer.from(bundle.outputFiles[0].contents) });
-      case "/fonts/DejaVuSans.ttf": return route.fulfill({ path: "public/fonts/DejaVuSans.ttf" });
+      case "/Geist.woff2": return route.fulfill({ path: "node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2" });
+      case "/GeistMono.woff2": return route.fulfill({ path: "node_modules/geist/dist/fonts/geist-mono/GeistMono-Variable.woff2" });
+      case "/fonts/DejaVuSans.ttf":
+      case "/fonts/GeistMono-SemiBold.ttf":
+      case "/brand/lockup.png":
+      case "/brand/lockup.svg":
+      case "/brand/lockup-reverse.svg":
+      case "/brand/scan.svg":
+        return route.fulfill({ path: `public${pathname}` });
       default: return route.abort();
     }
   });
@@ -61,7 +74,14 @@ try {
     await page.getByRole("button", { name: "Open PDF" }).waitFor();
     assert.doesNotMatch(await page.locator("main").innerText(), /sample|Courtyard house|747 Villa/i);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.waitForFunction(() => performance.getEntriesByName("https://review.test/brand/lockup-reverse.svg").length > 0);
+    await page.evaluate(() => document.fonts.ready);
     await capture(`start-${width}`);
+    const model = page.getByRole("button", { name: "Exploded view" });
+    await model.click();
+    assert.equal(await model.getAttribute("aria-pressed"), "false");
+    await model.click();
+    assert.equal(await model.getAttribute("aria-pressed"), "true");
     await page.locator('input[type=file]').first().setInputFiles({name:"invalid.txt",mimeType:"text/plain",buffer:Buffer.from("test")});
     assert.equal(await page.getByRole("alert").textContent(), "Please choose a PDF.");
     await openPdf("courtyard-set");
@@ -131,6 +151,9 @@ try {
     if (suffix === "-audit.pdf") {
       const { text, totalPages } = await extractText(new Uint8Array(bytes), { mergePages: true });
       assert.ok(totalPages > 1);
+      assert.match(text, /PlanCheck/);
+      assert.match(text, /Drawing audit/);
+      assert.match(text, /Verify OCR against the original sheet/);
       assert.match(text, /Revision comparison/);
       assert.match(text, /Marked done/);
       console.log(`Downloaded and read ${totalPages} audit pages`);

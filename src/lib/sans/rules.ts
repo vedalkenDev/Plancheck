@@ -98,7 +98,7 @@ export const SANS_RULES: Rule[] = [
         status: "review",
         detail: "Very little readable title or note text on this drawing",
         adjust:
-          "Export the drawing from your CAD software and upload that so Plancheck can read titles, notes, and schedules.",
+          "Export the drawing from your CAD software and upload that so PlanCheck can read titles, notes, and schedules.",
       };
     },
   },
@@ -777,7 +777,7 @@ function xaAdjust(cuts: string[], measured: boolean, mismatched: boolean) {
     ? " Correct the XA notes to the measured percentages."
     : measured
       ? ""
-      : " These percentages were read from the XA notes. Put overall width × height on each window type so Plancheck can measure glazed area.";
+      : " These percentages were read from the XA notes. Put overall width × height on each window type so PlanCheck can measure glazed area.";
   return `${action} Do not treat “under 20%” as XA not required.${extra}`;
 }
 

@@ -1,0 +1,136 @@
+.workspace .drawing-start {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  outline: 2px solid transparent;
+  outline-offset: -4px;
+  transition: outline-color 150ms ease, background-color 150ms ease;
+}
+.workspace .drawing-start[data-dragging="true"] {
+  outline-color: var(--primary);
+  background-color: color-mix(in srgb, var(--primary) 6%, transparent);
+}
+.drawing-desk {
+  display: grid;
+  grid-template-columns: 43% 57%;
+  align-items: center;
+  flex: 1;
+  width: min(88%, 1260px);
+  margin-inline: auto;
+  padding-block: 3rem;
+}
+.drawing-prompt { padding-left: 6%; }
+.drawing-prompt h2 {
+  font-size: clamp(2.5rem, 5.35vw, 5.25rem);
+  font-weight: 550;
+  letter-spacing: -.068em;
+  line-height: 1;
+  margin: 1.4rem 0;
+}
+.drawing-summary {
+  max-width: 35ch;
+  text-wrap: pretty;
+  font-size: clamp(1rem, 1.33vw, 1.2rem);
+  line-height: 1.55;
+  letter-spacing: -.018em;
+  color: var(--muted-foreground);
+}
+.drawing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 2rem;
+}
+.workspace .drawing-actions button[data-slot=button] {
+  min-height: 46px;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 0 1.45rem;
+  gap: .6rem;
+}
+.drawing-model {
+  --pc-face: var(--background);
+  --pc-side: color-mix(in srgb, var(--foreground) 10%, var(--background));
+  --pc-top: color-mix(in srgb, var(--foreground) 4%, var(--background));
+  --pc-glass: color-mix(in srgb, var(--background) 65%, transparent);
+  width: min(100%, 73dvh);
+  justify-self: end;
+  color: color-mix(in srgb, var(--foreground) 74%, var(--background));
+  font: 12px var(--font-geist-mono, monospace);
+}
+.pavilion {
+  width: 100%;
+  background-image: radial-gradient(color-mix(in srgb, var(--foreground) 13%, transparent) .8px, transparent 1px);
+  background-size: 18px 18px;
+  background-position: center;
+}
+.drawing-model[data-exploded="true"] .pavilion-roof { transform: translateY(-92px); }
+@media (prefers-reduced-motion: no-preference) {
+  .pavilion-roof { transition: transform 280ms cubic-bezier(.23,1,.32,1); }
+}
+.drawing-model figcaption, .drawing-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.drawing-model figcaption { border-top: 1px solid var(--border); }
+.drawing-model button { display: flex; gap: 8px; align-items: center; min-height: 44px; }
+.drawing-model button[aria-pressed=true] svg { color: var(--primary); }
+.drawing-model button:hover { color: var(--foreground); }
+.drawing-foot {
+  border-top: 1px solid var(--border);
+  min-height: 48px;
+  padding-inline: clamp(1rem, 3vw, 2.5rem);
+}
+@media (max-width: 760px) {
+  .drawing-desk { grid-template-columns: 1fr; gap: 1.3rem; align-content: center; padding-block: 1.5rem; max-width: 30rem; }
+  .drawing-prompt { padding: 0; }
+  .drawing-model { width: min(100%, 42dvh); justify-self: center; }
+  .drawing-prompt h2 { margin: .8rem 0; font-size: 2.75rem; }
+  .drawing-actions { margin-top: 1.25rem; }
+  .drawing-foot { justify-content: center; }
+}
+
+.workspace .desk-header button { min-height: 36px; }
+.workspace .desk-header button[aria-label="Account"] {
+  font-family: var(--font-geist-mono, monospace);
+  border-color: var(--border);
+  width: 36px;
+}
+.workspace .finding-tabs { gap: .35rem; padding-inline: 1rem; }
+.finding-tabs button { flex: 1; }
+.finding-tabs button[aria-pressed="true"] {
+  background: linear-gradient(transparent, color-mix(in srgb, var(--foreground) 4%, transparent));
+}
+.finding-tabs button .font-mono {
+  min-width: 1.3rem;
+  line-height: 1.3rem;
+  border-radius: 4px;
+  background: var(--muted);
+}
+.finding-link {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  min-height: 28px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: 500 12px var(--font-geist-mono, monospace);
+  color: var(--foreground);
+}
+.finding-link[data-done="true"] { text-decoration: line-through; color: var(--muted-foreground); }
+.finding-link:hover { border-color: currentColor; color: var(--primary); }
+.finding-row { scroll-margin-top: 3.5rem; }
+.finding-row[data-located="true"] { box-shadow: -21px 0 0 -18px var(--primary); }
+.finding-row[data-located="true"] .technical-label { color: var(--primary); }
+@media (max-width: 639px) {
+  .workspace .desk-header { padding-inline: .5rem; gap: 0; }
+  .workspace .desk-header button { min-width: 40px; min-height: 40px; padding-inline: .5rem; }
+  .workspace .desk-header .brand-lockup { max-width: calc(100% - 8px); }
+  .workspace .finding-list > div { padding-inline: 1rem; }
+  .workspace .finding-list .finding-tabs { padding-inline: .5rem; }
+  .workspace .finding-link { min-width: 34px; min-height: 34px; }
+}

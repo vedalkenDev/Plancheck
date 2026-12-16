@@ -1,6 +1,7 @@
-import { FileUp, LockKeyhole, Plus } from "lucide-react";
+import { FileUp, Layers2, LockKeyhole } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Pavilion } from "./Pavilion";
 
 export function DrawingStart({ busy, choose, drop }: {
   busy: boolean;
@@ -8,10 +9,13 @@ export function DrawingStart({ busy, choose, drop }: {
   drop: (file?: File) => void;
 }) {
   const [drag, setDrag] = useState(false);
+  const [exploded, setExploded] = useState(true);
+  const dragging = drag && !busy;
 
   return (
     <main
-      className="plan-board grid flex-1 place-items-center px-5 py-12"
+      className="drawing-start"
+      data-dragging={dragging}
       onDragOver={event => { event.preventDefault(); setDrag(true); }}
       onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDrag(false); }}
       onDrop={event => {
@@ -20,23 +24,36 @@ export function DrawingStart({ busy, choose, drop }: {
         if (!busy) drop(event.dataTransfer.files[0]);
       }}
     >
-      <section data-dragging={drag && !busy}
-        className="relative w-full max-w-lg border bg-card px-6 py-10 text-center data-[dragging=true]:border-primary data-[dragging=true]:outline-2 data-[dragging=true]:outline-primary sm:p-14">
-        {["-top-2 -left-2", "-top-2 -right-2", "-bottom-2 -left-2", "-right-2 -bottom-2"].map(position => (
-          <Plus key={position} className={`absolute size-4 text-muted-foreground ${position}`} strokeWidth={1}/>
-        ))}
-        <h2 className="text-[2rem] leading-tight font-medium tracking-[-.045em]">New review</h2>
-        <p className="mt-2 text-sm text-muted-foreground">Check a drawing set against SANS 10400.</p>
-        <Button disabled={busy} onClick={choose} size="lg" className="mt-7 h-10 gap-2 px-5">
-          <FileUp/>Open PDF
-        </Button>
-        <p className="mt-3 text-xs text-muted-foreground">
-          <span className="hidden sm:inline">{drag ? "Drop PDF to review" : "Or drag a PDF here"} · </span>40 MB max
-        </p>
-        <p className="mt-8 flex items-center justify-center gap-2 text-xs text-muted-foreground">
-          <LockKeyhole size={13}/>Files stay on this device.
-        </p>
-      </section>
+      <div className="drawing-desk">
+        <section className="drawing-prompt">
+          <p className="technical-label flex items-center gap-2 text-xs text-primary">
+            <span className="size-2 rounded-full bg-current"/> SANS 10400
+          </p>
+          <h2>{dragging ? "Drop PDF" : "New review"}</h2>
+          <p className="drawing-summary">Check your plans against selected SANS requirements before council submission.</p>
+          <div className="drawing-actions">
+            <Button disabled={busy} onClick={choose} size="lg">
+              <FileUp/>Open PDF
+            </Button>
+            <p className="text-[13px] text-muted-foreground">
+              <span className="hidden sm:inline">{dragging ? "Release to review" : "or drop it here"} · </span>40 MB max
+            </p>
+          </div>
+        </section>
+        <figure className="drawing-model" data-exploded={exploded && !dragging}>
+          <Pavilion />
+          <figcaption>
+            <span>01 &nbsp;/&nbsp; Pavilion</span>
+            <button type="button" aria-pressed={exploded} onClick={() => setExploded(!exploded)}>
+              <Layers2 size={15}/>Exploded view
+            </button>
+          </figcaption>
+        </figure>
+      </div>
+      <footer className="drawing-foot">
+        <p className="flex items-center gap-2"><LockKeyhole size={14}/>Files stay on this device.</p>
+        <span className="hidden sm:block">Pre-submission review</span>
+      </footer>
     </main>
   );
 }

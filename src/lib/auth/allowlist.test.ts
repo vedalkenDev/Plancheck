@@ -176,7 +176,8 @@ describe("waitlist sheet results", () => {
 });
 
 describe("auth paths", () => {
-  it("keeps login, waitlist, and logout public", () => {
+  it("keeps the homepage, login, waitlist and logout public", () => {
+    assert.equal(isPublicPath("/"), true);
     assert.equal(isPublicPath("/login"), true);
     assert.equal(isPublicPath("/waitlist"), true);
     assert.equal(isPublicPath("/auth/logout"), true);

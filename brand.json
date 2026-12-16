@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "name": "PlanCheck",
+  "creator": "Vedalken Dev",
+  "locale": "en-ZA",
+  "guidelines": "DESIGN.md",
+  "copy": {
+    "tagline": "More architecture. Less paperwork.",
+    "description": "Review PDF drawings against selected SANS 10400 requirements before council submission.",
+    "primaryAction": { "label": "Join the waitlist", "href": "/waitlist" },
+    "existingUser": { "label": "Sign in", "href": "/login" },
+    "scope": "Pre-submission review only. Municipal approval and professional sign-off remain separate.",
+    "avoid": ["guaranteed approval", "complete SANS coverage", "unverified statistics", "invented endorsements"]
+  },
+  "colors": {
+    "graphite": "#191918",
+    "paper": "#F5F4EF",
+    "signal": "#FF8853",
+    "burntOrange": "#A43C16",
+    "white": "#FFFFFF",
+    "charcoal": "#20201F"
+  },
+  "themes": {
+    "light": { "surface": "paper", "panel": "white", "text": "graphite", "action": "burntOrange", "onAction": "paper", "logo": "lockup" },
+    "dark": { "surface": "graphite", "panel": "charcoal", "text": "paper", "action": "signal", "onAction": "graphite", "logo": "lockupReverse" }
+  },
+  "type": {
+    "body": { "family": "Geist", "weight": 400, "sizePx": 16, "lineHeight": 1.5, "font": "node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2" },
+    "technical": { "family": "Geist Mono", "weight": 600, "trackingEm": -0.035, "font": "node_modules/geist/dist/fonts/geist-mono/GeistMono-Variable.woff2" },
+    "pdfHeading": "public/fonts/GeistMono-SemiBold.ttf",
+    "license": "public/fonts/Geist-LICENSE.txt"
+  },
+  "logo": {
+    "grid": [12, 12],
+    "compactGrid": [5, 6],
+    "clearSpacePitches": 2,
+    "useCompactBelowPx": 32,
+    "minLockupPx": 160,
+    "minPrintLockupMm": 32,
+    "preserveAspectRatio": true,
+    "allowRetyping": false
+  },
+  "motion": { "asset": "scan", "trigger": "busy", "rowDelayMs": 80, "cycleMs": 1440, "reducedMotion": "static" },
+  "assets": {
+    "lockup": "public/brand/lockup.svg",
+    "lockupReverse": "public/brand/lockup-reverse.svg",
+    "lockupSignal": "public/brand/lockup-signal.svg",
+    "lockupInk": "public/brand/lockup-ink.svg",
+    "pdfLockup": "public/brand/lockup.png",
+    "wordmark": "public/brand/wordmark.svg",
+    "stacked": "public/brand/stacked.svg",
+    "mark": "public/brand/mark.svg",
+    "markReverse": "public/brand/mark-reverse.svg",
+    "markSignal": "public/brand/mark-signal.svg",
+    "markInk": "public/brand/mark-ink.svg",
+    "markPng": "public/brand/mark.png",
+    "compact": "public/brand/small.svg",
+    "compactPng": "public/brand/small.png",
+    "scan": "public/brand/scan.svg",
+    "app": "public/brand/app.svg",
+    "favicon": "public/brand/favicon.svg",
+    "faviconLegacy": "public/brand/favicon.ico",
+    "appleTouch": "public/brand/apple-touch-icon.png",
+    "icon192": "public/brand/icon-192.png",
+    "icon512": "public/brand/icon-512.png",
+    "social": "public/brand/social.png",
+    "houseLight": "public/brand/house.svg",
+    "houseDark": "public/brand/house-dark.svg"
+  }
+}

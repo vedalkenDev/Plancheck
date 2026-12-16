@@ -6,7 +6,7 @@ export function gateRequest(request: NextRequest) {
   const email = readGate(request.cookies.get(GATE_COOKIE)?.value);
   const path = request.nextUrl.pathname;
 
-  if (email && (path === "/login" || path === "/waitlist")) {
+  if (email && (path === "/" || path === "/login" || path === "/waitlist")) {
     return NextResponse.redirect(new URL("/plancheck", request.url));
   }
 

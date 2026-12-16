@@ -1,10 +1,11 @@
-import { ScanLoader } from "@/components/scanner/figure";
+import { ScanMark } from "@/components/brand";
 
 export default function Loading() {
   return (
-    <div className="flex min-h-svh items-center bg-background px-4 py-8">
-      <div className="mx-auto w-full max-w-3xl">
-        <ScanLoader />
+    <div className="grid min-h-svh place-items-center bg-background" role="status">
+      <div className="size-20">
+        <ScanMark />
+        <span className="sr-only">Loading PlanCheck</span>
       </div>
     </div>
   );

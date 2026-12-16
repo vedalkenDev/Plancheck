@@ -1,6 +1,7 @@
 "use client";
 
 import { enterEmail, type EnterEmailState } from "@/app/login/actions";
+import { ArrowRight } from "lucide-react";
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { useActionState } from "react";
@@ -16,7 +17,8 @@ export function LoginForm() {
       <FormField
         id="login-email"
         name="email"
-        label="Email"
+        label="Work email"
+        placeholder="you@practice.co.za"
         type="email"
         autoComplete="email"
       />
@@ -40,6 +42,7 @@ function Submit() {
       disabled={pending}
     >
       {pending ? "Checking…" : "Continue with email"}
+      <ArrowRight aria-hidden="true" />
     </Button>
   );
 }

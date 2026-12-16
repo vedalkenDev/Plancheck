@@ -9,6 +9,7 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { PdfPageView } from "@/components/PdfPageView";
 import { ReviewDock } from "@/components/ReviewDock";
 import { SansBook } from "@/components/SansBook";
+import { BrandLockup, ScanMark } from "@/components/brand";
 import { ScanLoader } from "@/components/scanner/figure";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
@@ -209,13 +210,9 @@ export function PlancheckApp({ userEmail }: PlancheckAppProps) {
 
   return (
     <div className="workspace flex min-h-dvh flex-col bg-background text-foreground">
-      <header className="flex h-15 shrink-0 items-center gap-1 border-b bg-card px-3 sm:gap-2 sm:px-6 lg:px-10">
-        <h1 className="mr-auto flex items-center gap-2 text-[19px] font-semibold tracking-[-.045em]">
-          <svg viewBox="0 0 28 28" className="size-6 text-primary" fill="currentColor" aria-hidden="true">
-            <path d="M1 1h26v14h-4V5H5v18h8v4H1Z"/>
-            <path d="M8 8h12v4H8Zm1 9 3-3 5 5 8-9 3 3-11 12Z"/>
-          </svg>
-          Plancheck
+      <header className="desk-header flex h-15 shrink-0 items-center gap-1 border-b bg-card px-3 sm:gap-2 sm:px-6 lg:px-10">
+        <h1 className="mr-auto min-w-0">
+          <BrandLockup />
         </h1>
         <Button variant="ghost" className="text-muted-foreground" aria-label="Project history" title="Project history" disabled={reading} aria-disabled={busy}
           onClick={() => {
@@ -283,7 +280,7 @@ export function PlancheckApp({ userEmail }: PlancheckAppProps) {
           <main className="flex flex-1 flex-col md:h-[calc(100dvh-3.75rem)] md:flex-none">
             <div className="flex flex-wrap items-center gap-2 border-b bg-card px-3 py-2.5 sm:px-5">
               <Button variant="ghost" size="icon" disabled={busy} title="New drawing" aria-label="New drawing" onClick={() => { if (canLeave()) reset(); }}><ArrowLeft/></Button>
-              <h2 className="min-w-0 flex-1 truncate text-sm font-medium" title={viewed.audit.label}>{viewed.audit.label}</h2>
+              <h2 className="technical-label min-w-0 flex-1 truncate text-sm" title={viewed.audit.label}>{viewed.audit.label}</h2>
               <div className="flex w-full items-center gap-2 max-sm:justify-between sm:w-auto">
                 <Button aria-label={viewed.entry ? "Saved on this device" : "Save on this device"} variant="ghost" disabled={busy || !!viewed.entry} className="w-[4.7rem]" onClick={() => void manage(save)}><Save/>{viewed.entry ? "Saved" : "Save"}</Button>
                 <Button aria-label="Compare revised PDF" variant="ghost" disabled={busy} onClick={() => revisionRef.current?.click()}><GitCompare/>Compare<span className="hidden lg:inline">revision</span></Button>
@@ -385,7 +382,7 @@ function SheetSwitcher({
       >
         <ChevronLeft />
       </Button>
-      <p className="shrink-0 text-xs tabular-nums">
+      <p className="technical-label shrink-0 text-xs tabular-nums">
         Sheet {sheetIndex + 1} of {sheets.length}
       </p>
       <Button
@@ -533,7 +530,10 @@ function ReadProgress({
   const percent = total > 0 ? Math.round((Math.max(page, 0) / total) * 100) : 0;
   return (
     <div className="flex min-h-20 w-full max-w-sm flex-col items-center gap-2 text-center">
-      <p className="text-sm">{headline}</p>
+      <p role="status" className="technical-label flex items-center gap-3 text-sm">
+        <span className="size-8 shrink-0"><ScanMark /></span>
+        {headline}
+      </p>
       {eta ? <p className="text-xs text-muted-foreground">{eta}</p> : null}
       {total > 0 ? (
         <div
@@ -544,7 +544,7 @@ function ReadProgress({
           aria-valuenow={percent}
           aria-label={headline}
         >
-          <div className="h-full bg-foreground" style={{ width: `${percent}%` }} />
+          <div className="h-full bg-primary" style={{ width: `${percent}%` }} />
         </div>
       ) : null}
     </div>

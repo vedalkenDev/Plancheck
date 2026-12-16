@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="#FF8853" role="img" aria-label="PlanCheck"><rect width="120" height="120" fill="#191918"/><g transform="translate(7.5 7.5) scale(.875)"><g transform="translate(10 0) scale(2)"><g><circle cx="5" cy="5" r="4.85"/><circle cx="15" cy="5" r="4.85"/><circle cx="25" cy="5" r="4.85"/><circle cx="35" cy="5" r="4.85"/></g>
+<g><circle cx="5" cy="15" r="4.85"/><circle cx="15" cy="15" r="4.85"/><circle cx="45" cy="15" r="4.85"/></g>
+<g><circle cx="5" cy="25" r="4.85"/><circle cx="15" cy="25" r="4.85"/><circle cx="45" cy="25" r="4.85"/></g>
+<g><circle cx="5" cy="35" r="4.85"/><circle cx="15" cy="35" r="4.85"/><circle cx="25" cy="35" r="4.85"/><circle cx="35" cy="35" r="4.85"/></g>
+<g><circle cx="5" cy="45" r="4.85"/><circle cx="15" cy="45" r="4.85"/></g>
+<g><circle cx="5" cy="55" r="4.85"/><circle cx="15" cy="55" r="4.85"/></g></g></g></svg>

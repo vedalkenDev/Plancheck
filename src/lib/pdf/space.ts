@@ -86,7 +86,7 @@ export function cardsFromAudit(audit: AuditSample): NoteCard[] {
   return [
     {
       id: "verdict",
-      title: "PLANCHECK",
+      title: "PlanCheck",
       body: `${audit.verdict}\nNot a stamp. Not municipal approval.`,
       minW: 210,
       minH: 64,
