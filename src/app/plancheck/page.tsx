@@ -1,5 +1,4 @@
 import { redirect } from "next/navigation";
-import { sampleDrawings } from "@/data";
 import { PlancheckApp } from "@/components/PlancheckApp";
 import { getAllowedUser } from "@/lib/auth/session";
 
@@ -8,5 +7,5 @@ export default async function PlancheckPage() {
   if (!user) {
     redirect("/login");
   }
-  return <PlancheckApp samples={sampleDrawings} userEmail={user.email} />;
+  return <PlancheckApp userEmail={user.email} />;
 }

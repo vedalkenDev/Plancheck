@@ -1,6 +1,6 @@
 # Sample drawing sources
 
-These PDFs are used by the app and the automated tests.
+These files are test fixtures. Keep them outside the public directory.
 
 - `courtyard-set.pdf` — Synthetic two-sheet set. Stair A passes and Stair B fails. W2 lacks pane sizes. The printed ground-floor glazing is 10%. Six 2 m × 1.5 m windows over 100 m² give 18%.
 - `revision-set.pdf` — Synthetic two-sheet office set. W3 dimensions and floor areas differ across sheets. Both the window schedule and glazing calculation require review.

@@ -27,13 +27,13 @@ Council PDF (vector or scan)
     → PASSED / FAILED / REVIEW REQUIRED + annotated PDF with paginated notes
 ```
 
-Plancheck accepts only PDF drawings. It audits the set as a whole. Switching sheets changes the preview. Keep notes off the floor plan and use separate notes pages when raster images or incomplete path data make placement uncertain. Regression tests read the public PDF samples.
+Plancheck accepts only PDF drawings. It audits the set as a whole. Switching sheets changes the preview. Keep notes off the floor plan and use separate notes pages when raster images or incomplete path data make placement uncertain. Regression tests read the PDFs in `fixtures/samples`.
 
 ## Source locations and measurements
 
 Keep the original PDF lines with their one-based page numbers. Regions are fractions of the displayed page measured from its top left. Vector text uses the PDF viewport transform. OCR boxes already refer to the rendered image. Preserve repeated lines on different pages even when the search text is deduplicated.
 
-Resolve widths, heights and stair measurements within each sheet before combining the results. The courtyard and office sets in [sample sources](../public/samples/SOURCES.md) exercise the per-element results and cross-sheet conflicts. A printed percentage alone supplies no independently calculated value.
+Resolve widths, heights and stair measurements within each sheet before combining the results. The courtyard and office sets in [sample sources](../fixtures/samples/SOURCES.md) exercise the per-element results and cross-sheet conflicts. A printed percentage alone supplies no independently calculated value.
 
 ## SANS drawing rules (index, not the book)
 

@@ -107,7 +107,7 @@ describe("layoutNoteCards", () => {
   });
 
   it("fits villa notes into the empty margin, not the floor plan", async () => {
-    const bytes = readFileSync("public/samples/747-villa.pdf");
+    const bytes = readFileSync("fixtures/samples/747-villa.pdf");
     const copy = new Uint8Array(bytes.byteLength);
     copy.set(bytes);
     const extract = await extractPdf("747-villa.pdf", copy);

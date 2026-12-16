@@ -13,9 +13,8 @@ const bundle = await build({
       import { createRoot } from "react-dom/client";
       import { PlancheckApp } from "@/components/PlancheckApp";
       import { TooltipProvider } from "@/components/ui/tooltip";
-      import { sampleDrawings } from "@/data";
       createRoot(document.getElementById("app")).render(
-        <TooltipProvider><PlancheckApp userEmail="test@example.org" samples={sampleDrawings} /></TooltipProvider>
+        <TooltipProvider><PlancheckApp userEmail="test@example.org" /></TooltipProvider>
       );`,
     loader: "tsx",
     resolveDir: process.cwd(),
@@ -35,17 +34,19 @@ try {
   page.on("dialog", dialog => dialog.accept());
   await page.route("**/*", route => {
     const pathname = new URL(route.request().url()).pathname;
-    if (/^\/samples\/[a-z0-9-]+\.webp$/.test(pathname)) return route.fulfill({path: "public"+pathname});
     switch (pathname) {
       case "/": return route.fulfill({ contentType: "text/html", body: `<!doctype html><html class="dark"><meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style><div id="app"></div><script type="module" src="/app.js"></script>` });
       case "/app.js": return route.fulfill({ contentType: "application/javascript", body: Buffer.from(bundle.outputFiles[0].contents) });
       case "/fonts/DejaVuSans.ttf": return route.fulfill({ path: "public/fonts/DejaVuSans.ttf" });
-      case "/samples/747-villa.pdf": return route.fulfill({ path: "public/samples/747-villa.pdf" });
-      case "/samples/courtyard-set.pdf": return route.fulfill({ path: "public/samples/courtyard-set.pdf" });
       default: return route.abort();
     }
   });
   const click = name => page.getByRole("button", { name, exact: true }).first().click();
+  const openPdf = async (name, action = "Open PDF") => {
+    const chooser = page.waitForEvent("filechooser");
+    await click(action);
+    await (await chooser).setFiles(`fixtures/samples/${name}.pdf`);
+  };
   const tick = page.getByRole("checkbox").first();
   const save = async () => {
     await click("Save on this device");
@@ -57,11 +58,13 @@ try {
   for (const width of [390, 1280]) {
     await page.setViewportSize({width, height: 844});
     await page.goto("https://review.test/");
-    await page.getByRole("button", {name: /Courtyard house/}).waitFor();
+    await page.getByRole("button", { name: "Open PDF" }).waitFor();
+    assert.doesNotMatch(await page.locator("main").innerText(), /sample|Courtyard house|747 Villa/i);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await capture(`start-${width}`);
     await page.locator('input[type=file]').first().setInputFiles({name:"invalid.txt",mimeType:"text/plain",buffer:Buffer.from("test")});
     assert.equal(await page.getByRole("alert").textContent(), "Please choose a PDF.");
-    await page.getByRole("button", {name: /Courtyard house/}).click();
+    await openPdf("courtyard-set");
     await page.locator("canvas").waitFor();
     await capture(`review-${width}`);
     await click("Next sheet");
@@ -82,7 +85,7 @@ try {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await click("New drawing");
     if (width === 1280) {
-      await page.getByRole("button", {name: /^0?1?\s*747 Villa/}).click();
+      await openPdf("747-villa");
       await page.locator("canvas").waitFor();
       await capture("villa-1280");
       await click("Zoom in");
@@ -93,14 +96,12 @@ try {
     }
   }
   await page.goto("https://review.test/");
-  await page.locator('input[type=file]').first().setInputFiles("public/samples/marine-drive-notes.pdf");
+  await openPdf("marine-drive-notes");
   await tick.click();
   assert.equal(await tick.getAttribute("aria-checked"), "true");
   assert.deepEqual(await page.evaluate(() => indexedDB.databases()), []);
   await save();
-  const chooser = page.waitForEvent("filechooser");
-  await click("Compare revised PDF");
-  await (await chooser).setFiles("public/samples/marine-drive-set.pdf");
+  await openPdf("marine-drive-set", "Compare revised PDF");
   await page.getByText(/Compared with marine-drive-notes.pdf/).first().waitFor();
   assert.equal(await tick.getAttribute("aria-checked"), "false");
   await save();

@@ -55,9 +55,3 @@ export type AuditSample = {
   warnings?: string[];
   format?: "pdf";
 };
-
-export type SampleDrawing = {
-  id: string;
-  label: string;
-  href: string;
-};

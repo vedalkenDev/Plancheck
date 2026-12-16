@@ -32,7 +32,7 @@ Write an email on `/login`. Allowed addresses open `/plancheck`. Any other addre
 ## Flow
 
 1. Enter an allowed email, or leave a name on the list.
-2. Choose a council PDF, or run a sample.
+2. Open a council PDF or drag it onto the review screen.
 3. Read the findings and warnings. Failed checks include proposed changes. Review items identify evidence to verify, such as unreadable sheets and incomplete stair measurements.
 4. Expand **Evidence** or **Calculation and sources** in a finding. Select a quoted line to open its sheet and highlight the source. The same controls are available in fullscreen review.
 5. Select **Save on this device** to keep a version. Select **Compare revised PDF** to check the next version against the open drawing.
@@ -56,16 +56,14 @@ Parking compares the printed provided and required counts. A slash pair reads as
 
 Printed percentages and calculated glazing areas are shown separately. The calculation uses the schedule dimensions, quantities and nett floor area for each storey. Identical schedule entries count once. Confirm quantities explicitly when the same type is used several times. Conflicting inputs go to review.
 
-Try **Courtyard house** for two stair flights, a missing pane schedule and a printed percentage that differs from the calculation. Try **Office** to inspect conflicting revisions.
-
 ## Test environment
 
-CI uses Node 22. Run `npm test` to check PDF extraction, OCR, audit results and annotated exports. The Marine Drive and Hartley regression tests use the same PDFs available in the app.
+CI uses Node 22. Run `npm test` to check PDF extraction, OCR, audit results and annotated exports. The regression PDFs and previews live in [fixtures/samples](fixtures/samples/SOURCES.md) outside the web root. For manual testing, choose a fixture with **Open PDF**.
 
-Before release, run `npm test`, `npm run lint`, `npm run build`, `npm run test:browser` and `npm run benchmark:pdf`. The Chromium smoke test uses `/usr/bin/chromium` or `CHROMIUM_PATH`. It mounts the real client with application CSS in an isolated browser, uploads two vector fixtures, checks opt-in storage, saves and reopens a comparison, reads downloaded report text, checks both other downloads and deletes the versions. It also checks for horizontal overflow at 390 px. Test authenticated routing and scanned uploads separately in staging.
+Before release, run `npm test`, `npm run lint`, `npm run build`, `npm run test:browser` and `npm run benchmark:pdf`. The Chromium smoke test uses `/usr/bin/chromium` or `CHROMIUM_PATH`. It mounts the real client with application CSS in an isolated browser, opens local vector fixtures, checks opt-in storage, saves and reopens a comparison, reads downloaded report text, checks both other downloads and deletes the versions. It also checks for horizontal overflow at 390 px. Test authenticated routing and scanned uploads separately in staging.
 
 The benchmark times extraction and rule evaluation separately for three vector samples and one scan in a single Node process. The first sample includes PDF engine startup. OCR needs English trained data and may download it on first use. Compare repeated runs on the same host with the same cache state.
 
-Run `npx tsx scripts/build-sample-pdfs.ts` to regenerate the eight synthetic PDF samples. Pass an output directory to write copies elsewhere. The original sheets in [public/samples](public/samples/SOURCES.md) are static fixtures.
+Run `npx tsx scripts/build-sample-pdfs.ts` to regenerate the eight synthetic PDF samples. Pass an output directory to write copies elsewhere. The original sheets remain unchanged.
 
 PDF export loads [DejaVu Sans](public/fonts/DejaVuSans.ttf) locally and embeds the glyphs used in the annotations. Keep the [font license](public/fonts/DejaVu-LICENSE.txt) with the font.

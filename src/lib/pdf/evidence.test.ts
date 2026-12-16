@@ -9,7 +9,7 @@ import { extractPdf } from "./extract";
 import { stampPdf } from "./stamp";
 
 async function sample(name: string) {
-  const bytes = readFileSync(`public/samples/${name}.pdf`);
+  const bytes = readFileSync(`fixtures/samples/${name}.pdf`);
   const drawing = await extractPdf(name, bytes);
   return { audit: auditFromDrawing(name, drawing), bytes, drawing };
 }

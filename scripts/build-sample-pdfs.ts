@@ -24,7 +24,7 @@ const samples = {
 };
 
 async function main() {
-  const directory = process.argv[2] ?? "public/samples";
+  const directory = process.argv[2] ?? "fixtures/samples";
   await mkdir(directory, { recursive: true });
   for (const [filename, generate] of Object.entries(samples)) {
     const path = join(directory, filename);

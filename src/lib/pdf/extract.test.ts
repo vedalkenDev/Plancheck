@@ -19,7 +19,7 @@ import { stampPdf } from "./stamp";
 import { reconstructPdfLines } from "./text";
 
 function loadSample(name: string) {
-  const bytes = readFileSync(`public/samples/${name}`);
+  const bytes = readFileSync(`fixtures/samples/${name}`);
   const copy = new Uint8Array(bytes.byteLength);
   copy.set(bytes);
   return copy;

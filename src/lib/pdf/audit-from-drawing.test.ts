@@ -6,7 +6,7 @@ import { extractPdf } from "./extract";
 import { occupancyFromText } from "../sans/occupancy";
 
 async function load(name: string) {
-  const extract = await extractPdf(name, readFileSync(`public/samples/${name}`));
+  const extract = await extractPdf(name, readFileSync(`fixtures/samples/${name}`));
   return auditFromDrawing(name, extract);
 }
 

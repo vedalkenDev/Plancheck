@@ -167,7 +167,7 @@
 .workspace button {
   transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease, transform 120ms cubic-bezier(.23,1,.32,1);
 }
-.workspace button:active:enabled:not([aria-pressed], .sample-row) { transform: scale(.98); }
+.workspace button:active:enabled:not([aria-pressed]) { transform: scale(.98); }
 .workspace button[data-slot=button] { font-size: 13px; }
 .workspace dialog {
   transition: opacity 150ms ease, transform 150ms cubic-bezier(.23,1,.32,1);

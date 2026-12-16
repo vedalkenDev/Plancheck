@@ -5,7 +5,7 @@ import { auditFromDrawing } from "../src/lib/pdf/audit-from-drawing";
 async function benchmark() {
   const rows = [];
   for (const name of ["marine-drive-notes", "marine-drive-set", "courtyard-set", "marine-drive-notes-raster"]) {
-    const bytes = await readFile(`public/samples/${name}.pdf`);
+    const bytes = await readFile(`fixtures/samples/${name}.pdf`);
     const start = performance.now();
     const extract = await extractPdf(name, bytes);
     const extracted = performance.now();

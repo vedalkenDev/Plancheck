@@ -12,7 +12,7 @@ import { SansBook } from "@/components/SansBook";
 import { ScanLoader } from "@/components/scanner/figure";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
-import type { CheckEvidence, AuditSample, SampleDrawing } from "@/data/types";
+import type { CheckEvidence, AuditSample } from "@/data/types";
 import { auditFromDrawing } from "@/lib/pdf/audit-from-drawing";
 import type { DrawingExtract } from "@/lib/pdf/types";
 import { auditToReport, downloadBlob } from "@/lib/checklist";
@@ -24,7 +24,6 @@ import { auditPdf } from "@/lib/pdf/report";
 import { stampPdf } from "@/lib/pdf/stamp";
 
 type PlancheckAppProps = {
-  samples: SampleDrawing[];
   userEmail: string;
 };
 
@@ -52,7 +51,7 @@ function etaText(progress: ExtractProgress | null) {
   return `About ${minutes} min left`;
 }
 
-export function PlancheckApp({ samples, userEmail }: PlancheckAppProps) {
+export function PlancheckApp({ userEmail }: PlancheckAppProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [viewed, setViewed] = useState<LoadedPdf | null>(null);
   const [selection, setSelection] = useState<{ selected: CheckEvidence; group: CheckEvidence[] } | null>(null);
@@ -162,32 +161,21 @@ export function PlancheckApp({ samples, userEmail }: PlancheckAppProps) {
       setError("That drawing is too large to read here. Try a smaller file.");
       return;
     }
-    await openPdf(file.name, () => file.arrayBuffer(), revision);
-  }
 
-  async function loadSample(sample: SampleDrawing) {
-    await openPdf(sample.label, async () => {
-      const response = await fetch(sample.href);
-      if (!response.ok) throw new Error("The sample drawing could not be loaded.");
-      return response.arrayBuffer();
-    });
-  }
-
-  async function openPdf(label: string, load: () => Promise<ArrayBuffer>, revision = false) {
     const id = ++runId.current;
     setError(null);
     setReading(true);
     setProgress({ page: 0, total: 0 });
     try {
-      const pdfBytes = await load();
+      const pdfBytes = await file.arrayBuffer();
       if (runId.current !== id) return;
-      const extract = await extractPdf(label, pdfBytes, {
+      const extract = await extractPdf(file.name, pdfBytes, {
         onProgress(info) {
           if (runId.current === id) setProgress(info);
         },
       });
       if (runId.current !== id) return;
-      const audit = auditFromDrawing(label, extract);
+      const audit = auditFromDrawing(file.name, extract);
       const previous = revision && viewed
         ? { audit: viewed.audit, sheets: viewed.sheets, id: viewed.entry?.id }
         : undefined;
@@ -289,7 +277,7 @@ export function PlancheckApp({ samples, userEmail }: PlancheckAppProps) {
         <ReadProgress progress={progress}/>
         <Button variant="outline" onClick={() => { runId.current++; setReading(false); }}>Cancel</Button>
       </main> : !viewed ? (
-        <DrawingStart samples={samples} busy={busy} load={loadSample} drop={onFile} choose={() => inputRef.current?.click()}/>
+        <DrawingStart busy={busy} drop={onFile} choose={() => inputRef.current?.click()}/>
       ) : (
         <EvidenceContext.Provider value={{ selected: selection?.selected ?? null, group: selection?.group, select }}>
           <main className="flex flex-1 flex-col md:h-[calc(100dvh-3.75rem)] md:flex-none">
