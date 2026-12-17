@@ -11,12 +11,12 @@
   border-bottom: 1px solid var(--line);
   background: var(--background);
 }
-.header nav, .landing footer, .row, .caption, .row p, .landing footer a, .faq summary {
+.header nav, .row, .caption, .row p, .faq summary {
   display: flex;
   align-items: center;
 }
-.header nav, .landing footer { gap: clamp(18px, 2.5vw, 40px); min-height: 80px; font-size: 14px; font-weight: 500; }
-.header nav > span:first-child, .landing footer > span:first-child { margin-right: auto; }
+.header nav { gap: clamp(18px, 2.5vw, 40px); min-height: 80px; font-size: 14px; font-weight: 500; }
+.header nav > span:first-child { margin-right: auto; }
 .landing a, .landing button { transition: color 150ms, background-color 150ms; cursor:pointer; }
 .landing :is(a,button,summary):focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; }
 .cta {
@@ -54,7 +54,7 @@
   margin: 22px 0 0;
   text-wrap: balance;
 }
-.lead, .faq p, .preview p, .landing footer > span:nth-child(2) {
+.lead, .faq p, .preview p {
   color: var(--muted-foreground);
   line-height: 1.55;
 }
@@ -154,7 +154,7 @@
 .band, .faq { scroll-margin-top: 80px; padding-block: clamp(68px, 7vw, 114px); }
 .band { border-block: 1px solid var(--line); background: var(--card); }
 .landing h2 { font-weight: 540; font-size: clamp(34px, 3.8vw, 64px); line-height: 1.05; letter-spacing: -.056em; }
-.row p, .landing footer a { gap: 8px; font-size: 14px; }
+.row p { gap: 8px; font-size: 14px; }
 .faq { display: grid; grid-template-columns: 40% 1fr; gap: 5%; }
 .faq details { border-bottom: 1px solid var(--line); }
 .faq details:first-child { border-top: 1px solid var(--line); }
@@ -196,9 +196,9 @@
   .end .wrap { padding-top: 60px; }
 }
 @media (max-width: 600px) {
-  .header nav, .landing footer { gap: 12px; min-height: 68px; }
-  .header nav > span:first-child, .landing footer > span:first-child { width: min(42vw, 164px); }
-  .header .cta, .landing footer > span:nth-child(2) { display: none; }
+  .header nav { gap: 12px; min-height: 68px; }
+  .header nav > span:first-child { width: min(42vw, 164px); }
+  .header .cta { display: none; }
   .hero { padding-block: 36px; }
   .actions { gap: 8px 18px; font-size: 14px; }
   .actions .cta { gap: 10px; padding: 13px 14px; font-size: 14px; }
@@ -286,4 +286,61 @@
   .report dl { grid-template-columns: 100%; }
   .report dt { padding: 12px 0 0; }
   .report dd { border: none; padding: 0 0 12px; }
+}
+
+.accent { fill: var(--primary); flex: none; }
+@keyframes pulse {
+  35% { opacity: .12; }
+  60% { opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .accent g { animation: pulse 1965ms ease-in-out; }
+}
+.colophon {
+  --line: #f5f4ef36;
+  --primary: var(--signal);
+  background: var(--graphite);
+  color: var(--paper);
+  font-size: 15px;
+}
+.colophon nav, .credit, .credit a { display: flex; align-items: center; }
+.colophon nav { gap: 34px; padding-block: 20px; flex-wrap: wrap; border-top: 1px solid var(--line); }
+.colophon a { line-height: 44px; }
+.colophon nav a:last-child { margin-left: auto; }
+.signature {
+  width: min(87%,1320px);
+  margin: clamp(18px,3vw,52px) auto 0;
+  aspect-ratio: 696/122;
+  background: url('/brand/lockup-reverse.svg') center/contain no-repeat;
+}
+.wave {
+  width: min(87%,1320px);
+  margin: clamp(15px,2.6vw,42px) auto 0;
+  height: clamp(98px,13vw,197px);
+  position: relative;
+}
+.wave canvas { display: block; width: 100%; height: 100%; }
+.wave button {
+  position: absolute;
+  right: 0;
+  bottom: -62px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--paper);
+}
+.wave button:hover { color: var(--signal); }
+.credit { justify-content: space-between; gap: 12px; padding-block: 18px; padding-right: 62px; font-size: 14px; }
+.credit a { gap: 6px; }
+.credit span { color: #bcbcb4; }
+@media(max-width:1050px) {
+  .signature,.wave { width: 90%; }
+}
+@media(max-width:650px) {
+  .colophon nav { display: grid; grid-template-columns: 1fr 1fr auto; gap: 0 16px; font-size: 14px; }
+  .colophon nav a:last-child { margin-left: 0; grid-column: 3; grid-row: 1; }
+  .colophon nav a:nth-child(3) { grid-column: 1; }
+  .credit { font-size: 13px; padding-right: 42px; }
+  .wave button { right: -8px; }
 }

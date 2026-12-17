@@ -41,7 +41,8 @@
     "preserveAspectRatio": true,
     "allowRetyping": false
   },
-  "motion": { "asset": "scan", "trigger": "busy", "rowDelayMs": 80, "cycleMs": 1440, "reducedMotion": "static" },
+  "motion": { "asset": "scan", "trigger": "busy", "rowDelayMs": 80, "cycleMs": 1440, "reducedMotion": "static",
+    "pulse": { "footerCycleMs": 6000, "heroPassMs": 3000, "pauseOffscreen": true, "reducedMotion": "static" } },
   "assets": {
     "lockup": "public/brand/lockup.svg",
     "lockupReverse": "public/brand/lockup-reverse.svg",

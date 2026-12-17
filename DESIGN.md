@@ -26,3 +26,7 @@ Choose the lockup that contrasts with its surface. Give the symbol two dot pitch
 Use Geist Sans for prose and controls. Use Geist Mono for short labels, drawing numbers and dimensions. Keep comfortably spaced lines in findings. Do not tighten body text to match the wordmark.
 
 Use the scan only during real activity. Supply a text status, respect reduced motion and leave the mark still when processing ends. Test light and dark themes, keyboard navigation and narrow screens. Verify type contrast and ensure every finding has a written status. On a PDF, reserve the logo for the report and added notes sheets. Keep the original plan clear.
+
+## Dot motion
+
+Use the mark’s dot pitch to align the footer field with the reverse lockup. Leave the artwork intact and keep the dots clear of the lettering. Vary the size and opacity of fixed dots in a six-second wave. Pause the field offscreen and provide a pause control. Beside the audience label, use one three-second pulse. Show a still pattern for reduced motion. These decorative dots do not indicate progress.

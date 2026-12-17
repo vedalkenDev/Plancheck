@@ -78,37 +78,3 @@ body:has(.dialog[open]) { overflow: hidden; }
   .head { padding: 3px 6px 3px 12px; font-size: 15px; }
   .controls { padding-inline: 10px; }
 }
-
-.teaser {
-  margin: 0 auto clamp(56px,7vw,112px);
-  width: min(87%,1320px);
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  border-radius: 9px;
-  background: var(--graphite);
-  color: var(--paper);
-  --primary: var(--signal);
-  aspect-ratio: 2.8;
-}
-.teaser canvas, .mark { position: absolute; inset: 50% auto auto 50%; translate: -50% -50%; }
-.teaser canvas { width: 100%; aspect-ratio: 16/9; }
-.mark { width: 22.5%; aspect-ratio: 1; background: var(--paper); mask: center/contain no-repeat url(/brand/mark-ink.svg); }
-.screen { position: absolute; inset: 0; display: flex; align-items: end; justify-content: space-between; padding: clamp(18px,3vw,46px); background: linear-gradient(0deg,#191918 0%,#191918e6 12%,transparent 30%); }
-.screen span { display: inline-flex; align-items: center; gap: 12px; }
-.screen span:first-child { font-size: clamp(20px,2.3vw,38px); font-weight: 500; letter-spacing: -.04em; }
-.screen span:last-child { border-radius: 5px; background: var(--paper); color: var(--graphite); padding: 14px 20px; font-weight: 550; }
-.screen small { font: 500 13px var(--mono); }
-.screen:hover span:last-child { background: var(--signal); }
-.teaser .screen:focus-visible { outline-offset: -4px; }
-.motion { z-index: 1; position: absolute; top: 15px; right: 15px; background: #191918df; border: 1px solid #ffffff50; border-radius: 50%; display: grid; place-items: center; width: 40px; height: 40px; }
-@media(max-width:1050px){.teaser{width:90%;aspect-ratio:2.3}}
-@media(max-width:650px){
-  .teaser { aspect-ratio: 1.15; }
-  .teaser canvas { width: 155%; max-width: none; top: 43%; }
-  .mark { width: 34.875%; top: 43%; }
-  .screen { justify-content: center; background: linear-gradient(180deg, #191918 0%, #191918ee 12%, transparent 27%, transparent 70%, #191918 100%); }
-  .screen span:first-child { position: absolute; top: 19px; left: 16px; font-size: 15px; }
-  .screen span:last-child { font-size: 14px; padding: 10px 15px; }
-  .motion { top: 9px; right: 9px; }
-}

@@ -1,9 +1,8 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { flushSync } from "react-dom";
 import { Maximize, Minimize, Pause, Play, Repeat, StepBack, StepForward, Volume2, VolumeX, X } from "lucide-react";
-import { ContourField } from "./contour-field";
 import styles from "./film-player.module.css";
 
 const fps = 30;
@@ -14,27 +13,7 @@ function stamp(seconds: number) {
   return [0, Math.floor(frame / fps), frame % fps].map(n => String(n).padStart(2, "0")).join(":");
 }
 
-const FilmContext = createContext({ open: false, showFilm: () => {} });
-
-export function FilmTrigger({ teaser = false }: { teaser?: boolean }) {
-  const { showFilm, open } = useContext(FilmContext);
-  if (teaser) return (
-    <section className={styles.teaser} aria-label="Brand film">
-      <ContourField suspended={open} />
-      <button className={styles.screen} onClick={showFilm} aria-haspopup="dialog">
-        <span>Architectural details</span>
-        <span><Play size={16} fill="currentColor" /> Watch film <small>00:18</small></span>
-      </button>
-    </section>
-  );
-  return (
-    <button className={styles.watch} aria-haspopup="dialog" onClick={showFilm}>
-      <Play size={15} fill="currentColor" /> Watch film <span>18s</span>
-    </button>
-  );
-}
-
-export function FilmPlayer({ children }: { children: React.ReactNode }) {
+export function FilmPlayer() {
   const dialog = useRef<HTMLDialogElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const [open, setOpen] = useState(false);
@@ -47,14 +26,16 @@ export function FilmPlayer({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <FilmContext.Provider value={{ open, showFilm }}>
-      {children}
+    <>
+      <button className={styles.watch} aria-haspopup="dialog" onClick={showFilm}>
+        <Play size={15} fill="currentColor" /> Watch film <span>18s</span>
+      </button>
       <dialog className={styles.dialog} ref={dialog} aria-label="Architectural details"
         onClick={event => { if (event.target === dialog.current) dialog.current.close(); }}
         onClose={() => { video.current?.pause(); setOpen(false); }}>
         {open && <Player video={video} close={() => dialog.current?.close()} />}
       </dialog>
-    </FilmContext.Provider>
+    </>
   );
 }
 

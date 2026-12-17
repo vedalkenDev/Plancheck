@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { ArrowDown, ArrowUpRight, ArrowRight, Plus, LockKeyhole } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowRight, Plus, LockKeyhole } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { BrandLockup } from "@/components/brand";
 import { DrawingPreview } from "./drawing-preview";
-import { FilmPlayer, FilmTrigger } from "./film-player";
+import { FooterPulse, DotAccent } from "./brand-pulse";
+import { FilmPlayer } from "./film-player";
 import { PavilionMotion } from "./pavilion-motion";
 import { RevisionExample } from "./revision-example";
 import styles from "./landing.module.css";
@@ -25,7 +26,7 @@ function Join() {
 
 export default function Home() {
   return (
-    <div className={styles.landing}>
+    <div className={styles.landing} id="top">
       <header className={styles.header}>
         <nav aria-label="Main" className={styles.wrap}>
           <BrandLockup />
@@ -38,24 +39,21 @@ export default function Home() {
         </nav>
       </header>
       <main>
-        <FilmPlayer>
-          <section className={`${styles.wrap} ${styles.hero}`}>
-            <div>
-              <p className={styles.label}>For South African architects</p>
-              <h1>Catch drawing issues before submission.</h1>
+        <section className={`${styles.wrap} ${styles.hero}`}>
+          <div>
+            <p className={styles.label}><DotAccent />For South African architects</p>
+            <h1>Catch drawing issues before submission.</h1>
+          </div>
+          <div>
+            <p className={styles.lead}>Review your PDF against selected SANS 10400 requirements. Find missing dimensions and conflicting notes before your plans go to council.</p>
+            <div className={styles.actions}>
+              <Join />
+              <a href="#demo">Try the demo <ArrowDown size={17} aria-hidden /></a>
+              <FilmPlayer />
             </div>
-            <div>
-              <p className={styles.lead}>Review your PDF against selected SANS 10400 requirements. Find missing dimensions and conflicting notes before your plans go to council.</p>
-              <div className={styles.actions}>
-                <Join />
-                <a href="#demo">Try the demo <ArrowDown size={17} aria-hidden /></a>
-                <FilmTrigger />
-              </div>
-            </div>
-          </section>
-          <DrawingPreview />
-          <FilmTrigger teaser />
-        </FilmPlayer>
+          </div>
+        </section>
+        <DrawingPreview />
         <section className={styles.band} id="workflow">
           <div className={styles.wrap}>
             <div className={styles.row}>
@@ -149,10 +147,20 @@ export default function Home() {
           </div>
         </section>
       </main>
-      <footer className={styles.wrap}>
-        <BrandLockup />
-        <span>By Vedalken Dev</span>
-        <Link href="/login">Sign in <ArrowUpRight size={15} aria-hidden /></Link>
+      <footer className={styles.colophon}>
+        <nav aria-label="Footer" className={styles.wrap}>
+          <a href="#demo">Try the demo</a>
+          <a href="#workflow">How it works</a>
+          <a href="#revisions">Revisions</a>
+          <a href="#questions">FAQ</a>
+          <Link href="/login">Sign in</Link>
+        </nav>
+        <div className={styles.signature} role="img" aria-label="PlanCheck" />
+        <FooterPulse />
+        <div className={`${styles.wrap} ${styles.credit}`}>
+          <span>By Vedalken Dev</span>
+          <a href="#top">Back to top <ArrowUp size={16} aria-hidden /></a>
+        </div>
       </footer>
     </div>
   );
