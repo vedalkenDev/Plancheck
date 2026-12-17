@@ -155,7 +155,6 @@ export default function Home() {
           <a href="#questions">FAQ</a>
           <Link href="/login">Sign in</Link>
         </nav>
-        <div className={styles.signature} role="img" aria-label="PlanCheck" />
         <FooterPulse />
         <div className={`${styles.wrap} ${styles.credit}`}>
           <span>By Vedalken Dev</span>

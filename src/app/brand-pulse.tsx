@@ -29,9 +29,11 @@ function draw(ctx: CanvasRenderingContext2D, width: number, height: number, phas
   ctx.clearRect(0, 0, width, height);
   // Each dot pitch on the 696-unit lockup spans two columns here.
   const pitch = Math.max(5, Math.min(width * (width <= 1050 ? .9 : .87), 1320) * 5 / 696);
-  const radius = height * .95;
+  // The canvas includes space above and below the wave for the outer ripples.
+  const amplitude = height / 1.5;
+  const radius = amplitude * .95;
   const reach = radius ** 2;
-  const rows = Math.floor(height / pitch);
+  const rows = Math.ceil(height / pitch);
   const start = width / 2 - Math.ceil(width / (2 * pitch)) * pitch;
   for (let x = start; x < width + pitch; x += pitch) {
     const u = x / width;
@@ -39,21 +41,22 @@ function draw(ctx: CanvasRenderingContext2D, width: number, height: number, phas
       + .08 * Math.sin(u * tau * 2 + phase);
     for (let row = 0; row < rows; row++) {
       const y = (row + .5) * pitch;
-      const v = (row + .5) / rows;
+      const v = .5 + (y - height / 2) / amplitude;
       const distance = v - ridge;
       const contour = .5 + .5 * Math.cos(29 * distance - phase + 3 * u);
-      const power = Math.exp(-8 * distance ** 2) * (.16 + .84 * contour ** 3)
-        * Math.min(1, 6 * v, 6 * (1 - v));
+      const power = Math.exp(-10 * distance ** 2) * (.16 + .84 * contour ** 3);
       const dx = x - pointer.x;
       const dy = y - pointer.y;
       const d2 = dx * dx + dy * dy;
       // A soft lens expands the dot field locally without moving its outer edge.
       const influence = pointer.strength && d2 < reach
         ? pointer.strength * (1 - d2 / reach) ** 3 : 0;
-      const glow = power + (1 - power) * influence;
+      const fade = Math.min(1, Math.max(0, Math.min(y, height - y) / (.26 * height)));
+      const glow = (power + (1 - power) * influence) * fade ** 2 * (3 - 2 * fade);
+      if (glow < .017) continue;
       ctx.beginPath();
       ctx.fillStyle = tones[Math.round(glow * 63)];
-      ctx.globalAlpha = .07 + glow * .92;
+      ctx.globalAlpha = glow;
       ctx.arc(x + dx * influence * .31, y + dy * influence * .31,
         pitch * (.115 + .335 * glow + .1 * influence), 0, tau);
       ctx.fill();
@@ -62,12 +65,14 @@ function draw(ctx: CanvasRenderingContext2D, width: number, height: number, phas
 }
 
 export function FooterPulse() {
+  const field = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const elapsed = useRef(0);
   const [paused, setPaused] = useState(false);
   const still = useStillness();
 
   useEffect(() => {
+    const container = field.current!;
     const el = canvas.current!;
     const ctx = el.getContext("2d");
     if (!ctx) return;
@@ -111,10 +116,12 @@ export function FooterPulse() {
     };
     const observer = new IntersectionObserver(([entry]) => {
       cancelAnimationFrame(frame);
-      if (entry.isIntersecting && !paused && !still) frame = requestAnimationFrame(tick);
+      const running = entry.isIntersecting && !paused && !still;
+      container.toggleAttribute("data-running", running);
+      if (running) frame = requestAnimationFrame(tick);
       else leave();
     });
-    observer.observe(el);
+    observer.observe(container);
     if (!paused && !still) {
       el.addEventListener("pointermove", move);
       el.addEventListener("pointerleave", leave);
@@ -122,6 +129,7 @@ export function FooterPulse() {
     }
     return () => {
       cancelAnimationFrame(frame);
+      container.removeAttribute("data-running");
       resize.disconnect();
       observer.disconnect();
       el.removeEventListener("pointermove", move);
@@ -131,10 +139,13 @@ export function FooterPulse() {
   }, [paused, still]);
 
   return (
-    <div className={styles.wave}>
-      <canvas ref={canvas} aria-hidden />
-      {!still && <button aria-label={paused ? "Resume dot animation" : "Pause dot animation"}
-        onClick={() => setPaused(!paused)}>{paused ? <Play size={15} /> : <Pause size={15} />}</button>}
+    <div ref={field}>
+      <div className={styles.signature} role="img" aria-label="PlanCheck" />
+      <div className={styles.wave}>
+        <canvas ref={canvas} aria-hidden />
+        {!still && <button aria-label={paused ? "Resume dot animation" : "Pause dot animation"}
+          onClick={() => setPaused(!paused)}>{paused ? <Play size={15} /> : <Pause size={15} />}</button>}
+      </div>
     </div>
   );
 }
