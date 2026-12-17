@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { flushSync } from "react-dom";
-import { Maximize, Minimize, Pause, Play, Repeat, StepBack, StepForward, Volume2, VolumeX, X } from "lucide-react";
+import { Minus, Plus, Maximize, Minimize, Pause, Play, Repeat, StepBack, StepForward, Volume2, VolumeX, X } from "lucide-react";
 import styles from "./film-player.module.css";
 
 const fps = 30;
@@ -77,7 +77,7 @@ function Player({ video, close }: { video: React.RefObject<HTMLVideoElement | nu
   }
 
   function key(event: KeyboardEvent) {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.target instanceof HTMLSelectElement) return;
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.key === " " && event.target instanceof HTMLButtonElement) return;
     switch (event.key.toLowerCase()) {
       case " ": case "k": toggle(); break;
@@ -102,20 +102,68 @@ function Player({ video, close }: { video: React.RefObject<HTMLVideoElement | nu
           src="/brand/details.mp4" poster="/brand/details.webp" loop={loop} muted={muted} onClick={toggle}
           onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={() => setError(true)} />}
       {!error && <div className={styles.controls}>
-        <Timeline video={video} playing={playing} />
         <div className={styles.keys}>
           <button className={styles.play} aria-label={playing ? "Pause" : "Play"} onClick={toggle}>
             {playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
           </button>
           <button className={styles.step} aria-label="Previous frame" onClick={() => step(-1)}><StepBack /></button>
           <button className={styles.step} aria-label="Next frame" onClick={() => step(1)}><StepForward /></button>
-          <select aria-label="Playback speed" defaultValue="1" onChange={event => video.current!.playbackRate = Number(event.target.value)}>
-            {[.25,.5,.75,1,1.25,1.5,2].map(speed => <option key={speed} value={speed}>{speed}×</option>)}
-          </select>
+          <Timeline video={video} playing={playing} />
+          <SpeedControl onChange={rate => { if (video.current) video.current.playbackRate = rate; }} />
           <button aria-label="Loop" aria-pressed={loop} onClick={() => setLoop(!loop)}><Repeat /></button>
           <button aria-label={muted ? "Unmute" : "Mute"} onClick={() => setMuted(!muted)}>{muted ? <VolumeX /> : <Volume2 />}</button>
           <button aria-label={full ? "Exit fullscreen" : "Fullscreen"} onClick={fullscreen}>{full ? <Minimize /> : <Maximize />}</button>
         </div>
+      </div>}
+    </div>
+  );
+}
+
+function SpeedControl({ onChange }: { onChange: (rate: number) => void }) {
+  const [rate, setRate] = useState(100);
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const slider = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    slider.current?.focus({ preventScroll: true });
+    function dismiss(event: Event) {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    }
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+    };
+  }, [open]);
+
+  function change(value: number) {
+    setRate(value);
+    onChange(value / 100);
+  }
+
+  return (
+    <div className={styles.speed} ref={root}
+      onKeyDown={event => {
+        if (!open) return;
+        event.stopPropagation();
+        if (event.key === "Escape" || event.key === "Enter" && event.target === slider.current) {
+          event.preventDefault();
+          setOpen(false);
+          trigger.current?.focus();
+        }
+      }}>
+      <button ref={trigger} aria-label={`Playback speed, ${rate / 100}×`} aria-expanded={open}
+        onClick={() => setOpen(!open)}>{rate / 100}×</button>
+      {open && <div className={styles.rates} role="group" aria-label="Adjust playback speed">
+        <button aria-label="Slower" disabled={rate <= 25} onClick={() => change(rate - 5)}><Minus /></button>
+        <input aria-label="Playback speed" type="range" ref={slider} min={25} max={200} step={5}
+          value={rate} aria-valuetext={`${rate / 100}×`} onChange={event => change(event.target.valueAsNumber)} />
+        <button aria-label="Faster" disabled={rate >= 200} onClick={() => change(rate + 5)}><Plus /></button>
+        <button onClick={() => change(100)}>Reset</button>
       </div>}
     </div>
   );
@@ -140,7 +188,7 @@ function Timeline({ video, playing }: { video: React.RefObject<HTMLVideoElement 
     };
   }, [playing, video]);
 
-  function hover(event: PointerEvent<HTMLInputElement>) {
+  function hover(event: ReactPointerEvent<HTMLInputElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
     setPeek(Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)));
   }

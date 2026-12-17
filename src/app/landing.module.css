@@ -314,7 +314,6 @@
   background: url('/brand/lockup-reverse.svg') center/contain no-repeat;
 }
 .wave {
-  width: min(87%,1320px);
   margin: clamp(15px,2.6vw,42px) auto 0;
   height: clamp(98px,13vw,197px);
   position: relative;
@@ -322,7 +321,7 @@
 .wave canvas { display: block; width: 100%; height: 100%; }
 .wave button {
   position: absolute;
-  right: 0;
+  right: max(6.5%, 50% - 660px);
   bottom: -62px;
   display: grid;
   place-items: center;
@@ -335,12 +334,13 @@
 .credit a { gap: 6px; }
 .credit span { color: #bcbcb4; }
 @media(max-width:1050px) {
-  .signature,.wave { width: 90%; }
+  .signature { width: 90%; }
+  .wave button { right: 5%; }
 }
 @media(max-width:650px) {
   .colophon nav { display: grid; grid-template-columns: 1fr 1fr auto; gap: 0 16px; font-size: 14px; }
   .colophon nav a:last-child { margin-left: 0; grid-column: 3; grid-row: 1; }
   .colophon nav a:nth-child(3) { grid-column: 1; }
   .credit { font-size: 13px; padding-right: 42px; }
-  .wave button { right: -8px; }
+  .wave button { right: calc(5% - 8px); }
 }
