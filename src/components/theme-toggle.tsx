@@ -13,9 +13,9 @@ import {
 export function ThemeToggle({ className }: { className?: string }) {
   const { resolvedTheme, setTheme } = useTheme();
 
-  function toggleTheme() {
+  function toggleTheme(event: React.MouseEvent<HTMLButtonElement>) {
     const apply = () => setTheme(resolvedTheme === "light" ? "dark" : "light");
-    if (!document.startViewTransition || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!event.detail || !document.startViewTransition || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       apply();
       return;
     }
@@ -29,6 +29,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       <TooltipTrigger asChild>
         <Button
           type="button"
+          data-theme-switch=""
           variant="outline"
           size="icon"
           className={className}

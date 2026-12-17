@@ -61,8 +61,10 @@ def save(name, art, width=None):
 
 mark = matrix(GRID)
 small = '<g transform="translate(10 0) scale(2)">' + matrix(SMALL, "small") + '</g>'
-for suffix, color in [("", INK), ("-reverse", PAPER), ("-signal", SIGNAL), ("-ink", "#000000")]:
+for suffix, color in [("", INK), ("-signal", SIGNAL), ("-ink", "#000000")]:
     symbol = matrix(GRID, "ink") if suffix == "-ink" else mark
+    if not suffix:
+        symbol = f"<style>@media (prefers-color-scheme: dark) {{ svg {{ fill: {PAPER} }} }}</style>" + symbol
     save("mark" + suffix, svg(symbol, color=color), 960 if not suffix else None)
     label = f'<g transform="translate(132 0)">{WORD}</g>'
     save("lockup" + suffix, svg(symbol + label, 696, 122, color), 1392 if not suffix else None)
@@ -98,7 +100,10 @@ for size in sizes:
 (DEST / "favicon.ico").write_bytes(header + data)
 
 # Place the cutaway at the right bleed. The drawing has its own coordinate system.
-drawing = (DEST / "house-dark.svg").read_text().replace("<svg ", '<svg x="505" y="0" width="855" height="630" ', 1)
+# The social card always uses graphite. Apply the SVG's dark rules unconditionally.
+drawing = (DEST / "house.svg").read_text()
+drawing = drawing.replace("@media (prefers-color-scheme: dark) {", "").replace("}\n</style>", "</style>")
+drawing = drawing.replace("<svg ", '<svg x="505" y="0" width="855" height="630" ', 1)
 sheet = f'<rect width="1200" height="630" fill="{INK}"/>'
 sheet += drawing
 sheet += f'<g transform="translate(65 257) scale(.69)">{mark}<g transform="translate(132 0)">{WORD}</g></g>'

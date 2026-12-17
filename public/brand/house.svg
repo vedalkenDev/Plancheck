@@ -1,4 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 610" fill="none" stroke="#282825" stroke-width="1" stroke-linejoin="round"><defs><pattern id="mesh" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 4L4 0" stroke="#282825" stroke-width=".6"/></pattern></defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 610" fill="none" stroke="#282825" stroke-width="1" stroke-linejoin="round">
+<style>
+@media (prefers-color-scheme: dark) {
+  [fill="#1c1c19"] { fill: #0d0d0c }
+  [fill="#4b4b45"] { fill: #161615 }
+  [fill="#676760"] { fill: #888881 }
+  [fill="#afafa5"] { fill: #282825 }
+  [fill="#d4d3ca"] { fill: #494943 }
+  [fill="#ef581d"] { fill: #ff8853 }
+  [fill="#ff955b"] { fill: #ffb48e }
+  [fill="#fffef7"] { fill: #353532 }
+  [stroke="#1c1c19"] { stroke: #0d0d0c }
+  [stroke="#282825"] { stroke: #bcbcb4 }
+  [stroke="#676760"] { stroke: #888881 }
+  [stroke="#ef581d"] { stroke: #ff8853 }
+}
+</style>
+<defs><pattern id="mesh" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 4L4 0" stroke="#282825" stroke-width=".6"/></pattern></defs>
 <polyline points="393,-215.5 -542,527" stroke="#282825" stroke-width="0.6" opacity="0.17" stroke-dasharray="none"/>
 <polyline points="439,-195.5 -496,547" stroke="#282825" stroke-width="0.6" opacity="0.08" stroke-dasharray="none"/>
 <polyline points="485,-175.5 -450,567" stroke="#282825" stroke-width="0.6" opacity="0.08" stroke-dasharray="none"/>

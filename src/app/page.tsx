@@ -46,7 +46,7 @@ export default function Home() {
           </div>
           <div>
             <p className={styles.lead}>Review your PDF against selected SANS 10400 requirements. Find missing dimensions and conflicting notes before your plans go to council.</p>
-            <div className={styles.actions}>
+            <div className={styles.actions} data-theme-actions>
               <Join />
               <a href="#demo">Try the demo <ArrowDown size={17} aria-hidden /></a>
               <FilmPlayer />
@@ -68,7 +68,7 @@ export default function Home() {
                 <p>The title block says 12% glazing. The overall window sizes and quantities add up to 10.8 m² on a 60 m² floor. That puts the figure at 18%.</p>
                 <p>PlanCheck calculates the ratio by storey when the schedule and floor areas provide enough detail. You can see which figures to check before changing the drawing.</p>
               </div>
-              <figure className={styles.schedule}>
+              <figure className={styles.schedule} data-theme-panel>
                 <figcaption className={styles.caption}><span>Example / A–601</span><span>Ground floor</span></figcaption>
                 <svg viewBox="0 0 540 200" stroke="currentColor" fill="none" aria-hidden="true">
                   <path d="M16 161H524M55 161V53H217V161M59 157V57H213V157ZM134 57V157M138 57V157M345 161V80H453V161M349 157V84H449V157Z" strokeWidth="2" />
@@ -116,7 +116,7 @@ export default function Home() {
                 <dd>Copy the outstanding actions into your practice’s task list.</dd>
               </dl>
             </div>
-            <figure className={styles.report}>
+            <figure className={styles.report} data-theme-panel>
               <figcaption className={styles.caption}><BrandLockup />Example audit</figcaption>
               <h3>Courtyard house</h3>
               <p>Revision 02 compared with revision 01</p>

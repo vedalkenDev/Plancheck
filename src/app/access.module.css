@@ -104,7 +104,6 @@
   background: center / contain no-repeat url("/brand/house.svg");
   mask-image: linear-gradient(transparent, black 6%, black 93%, transparent);
 }
-:global(.dark) .house { background-image: url("/brand/house-dark.svg"); }
 .drawing figcaption {
   align-items: flex-end;
   flex-wrap: wrap;

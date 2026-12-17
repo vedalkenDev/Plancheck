@@ -23,7 +23,7 @@
   },
   "themes": {
     "light": { "surface": "paper", "panel": "white", "text": "graphite", "action": "burntOrange", "onAction": "paper", "logo": "lockup" },
-    "dark": { "surface": "graphite", "panel": "charcoal", "text": "paper", "action": "signal", "onAction": "graphite", "logo": "lockupReverse" }
+    "dark": { "surface": "graphite", "panel": "charcoal", "text": "paper", "action": "signal", "onAction": "graphite", "logo": "lockup" }
   },
   "type": {
     "body": { "family": "Geist", "weight": 400, "sizePx": 16, "lineHeight": 1.5, "font": "node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2" },
@@ -45,14 +45,12 @@
     "pulse": { "footerCycleMs": 6000, "heroPassMs": 3000, "pauseOffscreen": true, "reducedMotion": "static" } },
   "assets": {
     "lockup": "public/brand/lockup.svg",
-    "lockupReverse": "public/brand/lockup-reverse.svg",
     "lockupSignal": "public/brand/lockup-signal.svg",
     "lockupInk": "public/brand/lockup-ink.svg",
     "pdfLockup": "public/brand/lockup.png",
     "wordmark": "public/brand/wordmark.svg",
     "stacked": "public/brand/stacked.svg",
     "mark": "public/brand/mark.svg",
-    "markReverse": "public/brand/mark-reverse.svg",
     "markSignal": "public/brand/mark-signal.svg",
     "markInk": "public/brand/mark-ink.svg",
     "markPng": "public/brand/mark.png",
@@ -66,12 +64,11 @@
     "icon192": "public/brand/icon-192.png",
     "icon512": "public/brand/icon-512.png",
     "social": "public/brand/social.png",
-    "houseLight": "public/brand/house.svg",
+    "house": "public/brand/house.svg",
     "detailsFilm": "public/brand/details.mp4",
     "detailsPoster": "public/brand/details.webp",
     "detailsTimeline": "public/brand/details-timeline.webp",
     "pavilionMotion": "public/brand/pavilion.mp4",
-    "pavilionPoster": "public/brand/pavilion.webp",
-    "houseDark": "public/brand/house-dark.svg"
+    "pavilionPoster": "public/brand/pavilion.webp"
   }
 }

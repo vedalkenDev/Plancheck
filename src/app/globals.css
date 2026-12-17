@@ -52,6 +52,7 @@
 }
 
 :root {
+    color-scheme: light;
     --graphite: #191918;
     --paper: #f5f4ef;
     --signal: #ff8853;
@@ -90,6 +91,7 @@
 }
 
 .dark {
+    color-scheme: dark;
     --background: var(--graphite);
     --foreground: var(--paper);
     --card: #20201f;
@@ -140,12 +142,9 @@
   aspect-ratio: 696 / 122;
   background: url("/brand/lockup.svg") left center / contain no-repeat;
 }
-.dark .brand-lockup { background-image: url("/brand/lockup-reverse.svg"); }
 .brand-scan {
-  color-scheme: light;
   background: url("/brand/scan.svg") center / contain no-repeat;
 }
-.dark .brand-scan { color-scheme: dark; }
 .technical-label {
   font-family: var(--font-geist-mono, ui-monospace), monospace;
   font-weight: 600;
@@ -188,9 +187,34 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  ::view-transition-old(root),
-  ::view-transition-new(root) {
-    animation-duration: 260ms;
-    animation-timing-function: ease;
+  /* Capture only during the swap. Permanent names would create stacking contexts. */
+  :root:active-view-transition {
+    /* Capture the sticky header above any content that has scrolled behind it. */
+    & header:has([data-theme-switch]) {
+      view-transition-name: match-element;
+    }
+    & :is(.brand-lockup, .brand-scan, .drawing-foot, .review-tools > h2,
+          .workspace main[aria-busy] [role=status], .review-shell > [role=status]) {
+      view-transition-name: match-element;
+      view-transition-class: theme-detail;
+    }
+    & :is(h1:not(:has(.brand-lockup)), .drawing-prompt, .drawing-model, .scan-loader, .review-tools,
+          .pdf-tools, .review-grid > fieldset, .public-screen form, [data-theme-panel]) {
+      view-transition-name: match-element;
+      view-transition-class: theme-panel;
+    }
+    & :is(header, .drawing-start, .review-tools, .pdf-tools, .workspace main[aria-busy],
+          .public-screen form, [data-theme-actions])
+        :is(button, select, input:not([aria-hidden]), a:not(:has(.brand-lockup))) {
+      view-transition-name: match-element;
+      view-transition-class: theme-control;
+    }
   }
+  ::view-transition { pointer-events: none; }
+  ::view-transition-group(*) { animation-duration: 260ms; }
+  ::view-transition-group(.theme-panel) { animation-duration: 200ms; }
+  ::view-transition-group(.theme-detail) { animation-duration: 180ms; }
+  ::view-transition-group(.theme-control) { animation-duration: 150ms; }
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation-timing-function: ease; }
 }

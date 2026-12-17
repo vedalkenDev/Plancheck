@@ -311,7 +311,8 @@
   width: min(87%,1320px);
   margin: clamp(18px,3vw,52px) auto 0;
   aspect-ratio: 696/122;
-  background: url('/brand/lockup-reverse.svg') center/contain no-repeat;
+  color-scheme: dark;
+  background: url('/brand/lockup.svg') center/contain no-repeat;
 }
 .wave {
   margin: clamp(15px,2.6vw,42px) auto 0;

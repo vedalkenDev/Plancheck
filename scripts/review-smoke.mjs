@@ -12,9 +12,9 @@ const bundle = await build({
     contents: `
       import { createRoot } from "react-dom/client";
       import { PlancheckApp } from "@/components/PlancheckApp";
-      import { TooltipProvider } from "@/components/ui/tooltip";
+      import { Providers } from "@/components/providers";
       createRoot(document.getElementById("app")).render(
-        <TooltipProvider><PlancheckApp userEmail="test@example.org" /></TooltipProvider>
+        <Providers><PlancheckApp userEmail="test@example.org" /></Providers>
       );`,
     loader: "tsx",
     resolveDir: process.cwd(),
@@ -48,7 +48,6 @@ try {
       case "/fonts/GeistMono-SemiBold.ttf":
       case "/brand/lockup.png":
       case "/brand/lockup.svg":
-      case "/brand/lockup-reverse.svg":
       case "/brand/scan.svg":
         return route.fulfill({ path: `public${pathname}` });
       default: return route.abort();
@@ -74,7 +73,7 @@ try {
     await page.getByRole("button", { name: "Open PDF" }).waitFor();
     assert.doesNotMatch(await page.locator("main").innerText(), /sample|Courtyard house|747 Villa/i);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    await page.waitForFunction(() => performance.getEntriesByName("https://review.test/brand/lockup-reverse.svg").length > 0);
+    await page.waitForFunction(() => performance.getEntriesByName("https://review.test/brand/lockup.svg").length > 0);
     await page.evaluate(() => document.fonts.ready);
     await capture(`start-${width}`);
     const model = page.getByRole("button", { name: "Exploded view" });
@@ -96,10 +95,15 @@ try {
     await jump.selectOption("0");
     await click("Clear source selection");
     await page.locator("fieldset").evaluate(el => { el.scrollTop = 0; });
-    await page.evaluate(() => document.documentElement.classList.remove("dark"));
+    const theme = page.getByRole("button", { name: "Toggle dark and light mode" });
+    await theme.click();
+    await page.waitForFunction(() => document.documentElement.classList.contains("light"));
+    await page.waitForFunction(() => !document.documentElement.matches(":active-view-transition"));
     await page.locator("canvas").waitFor();
     await capture(`paper-${width}`);
-    await page.evaluate(() => document.documentElement.classList.add("dark"));
+    await theme.press("Space");
+    await page.waitForFunction(() => document.documentElement.classList.contains("dark"));
+    assert.equal(await page.evaluate(() => document.documentElement.matches(":active-view-transition")), false);
     await click("Next sheet");
     await page.getByText("Sheet 2 of 2", {exact:true}).waitFor();
     await click("Previous sheet");

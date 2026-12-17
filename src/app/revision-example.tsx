@@ -6,8 +6,8 @@ import styles from "./landing.module.css";
 export function RevisionExample() {
   const [revised, setRevised] = useState(true);
   return (
-    <figure className={styles.sectionDrawing}>
-      <div className={styles.switcher} role="group" aria-label="Stair drawing revision">
+    <figure className={styles.sectionDrawing} data-theme-panel>
+      <div data-theme-actions className={styles.switcher} role="group" aria-label="Stair drawing revision">
         {[false, true].map((next) => (
           <button key={String(next)} type="button" aria-pressed={next === revised} onClick={() => setRevised(next)}>
             Revision 0{next ? 2 : 1}

@@ -26,7 +26,7 @@ export function DrawingPreview() {
 
   return (
     <section id="demo" aria-label="Interactive review demo" className={`${styles.wrap} ${styles.preview}`}>
-      <div className={styles.toolbar}>
+      <div className={styles.toolbar} data-theme-actions>
         <FileText size={18} aria-hidden />
         <strong>Courtyard house.pdf</strong>
         <span>Demo</span>
@@ -102,7 +102,7 @@ export function DrawingPreview() {
             </div>
           </div>
         </div>
-        <div className={styles.findings}>
+        <div className={styles.findings} data-theme-panel>
           <div className={styles.findingsTitle}>
             <h2>Findings</h2>
             <span>SANS 10400</span>

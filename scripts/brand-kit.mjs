@@ -27,6 +27,10 @@ for (const name of ["graphite", "paper", "signal"]) {
   assert.ok(css.toLowerCase().includes(`--${name}: ${colors[name].toLowerCase()}`), name);
 }
 assert.deepEqual((await readdir(join(root, "public/brand"))).sort(), Object.values(assets).map(name => basename(name)).sort());
+for (const key of ["mark", "lockup", "house", "scan"]) {
+  const svg = await readFile(join(root, assets[key]), "utf8");
+  assert.match(svg, /@media \(prefers-color-scheme: dark\)/, `${key} must adapt to its surface`);
+}
 const symbol = await readFile(join(root, assets.mark), "utf8");
 assert.equal(symbol.match(/<circle /g)?.length, logo.grid[0] * logo.grid[1]);
 const destination = process.argv[2] && resolve(process.argv[2]);

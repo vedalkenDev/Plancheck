@@ -50,7 +50,7 @@ export default function NotFound() {
         <ThemeToggle className="size-10 border-0 bg-transparent shadow-none" />
       </header>
       <main className="grid flex-1 content-center items-center gap-10 py-10 md:grid-cols-2 md:py-16">
-        <div>
+        <div data-theme-actions>
           <p className="font-mono text-sm font-semibold text-primary">ERROR 404</p>
           <h1 className="mt-5 text-[clamp(3rem,6.7vw,6.5rem)] leading-none font-medium tracking-[-.06em]">Sheet not<br />found.</h1>
           <p className="mt-6 max-w-sm text-lg text-muted-foreground">We couldn’t find a page at this address. Check the link or return to PlanCheck.</p>

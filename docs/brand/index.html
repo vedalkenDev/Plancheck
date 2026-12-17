@@ -3,27 +3,34 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PlanCheck — Identity standards</title>
+<script>
+let dark = matchMedia('(prefers-color-scheme: dark)').matches
+try {
+  const saved = localStorage.getItem('plancheck-guide-theme')
+  if (saved) dark = saved === 'dark'
+} catch {}
+document.documentElement.classList.toggle('dark', dark)
+</script>
 <style>
 @font-face{font-family:Geist;src:url(../../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2)}
 @font-face{font-family:Mono;src:url(../../node_modules/geist/dist/fonts/geist-mono/GeistMono-Variable.woff2)}
 *{box-sizing:border-box}
-:root{color-scheme:light;--ink:#191918;--paper:#f5f4ef;--signal:#ff8853}
-body{background:#d4d3ce;margin:0;color:var(--ink);font:16px/1.45 Geist,Arial,sans-serif}
-section{container-type:inline-size;background:var(--paper);margin:0 auto 14px;max-width:1060px;padding:0 min(5vw,52px)}
+:root{color-scheme:light;--ink:#191918;--paper:#f5f4ef;--signal:#ff8853;--surface:var(--paper);--text:var(--ink);--desk:#d4d3ce;--panel:#e7e6e0}
+:root.dark{color-scheme:dark;--surface:var(--ink);--text:var(--paper);--desk:#10100f;--panel:#20201f}
+body{background:var(--desk);margin:0;color:var(--text);font:16px/1.45 Geist,Arial,sans-serif}
+section{container-type:inline-size;background:var(--surface);margin:0 auto 14px;max-width:1060px;padding:0 min(5vw,52px)}
 .sheet{display:flex;flex-direction:column;min-height:68cqw}
 header,footer,.sample,.line{display:flex;align-items:center;justify-content:space-between;gap:12px}
 header,footer,label,code,button{font:500 1.48cqw/1.35 Mono,monospace;letter-spacing:-.025em}
 header,footer{padding:2.5cqw 0}
 header{border-bottom:1px solid #86868066}
 footer{border-top:1px solid #86868066;margin-top:auto}
-.dark{background:var(--ink);color:var(--paper)}
+.graphite{background:var(--ink);color:var(--paper)}
+.paper{background:var(--paper);color:var(--ink)}
 .orange{background:var(--signal);color:var(--ink)}
 img{display:block;max-width:100%}
 #hero{width:40%;margin:0}
 #drawing{width:57%}
-#cover:not(.dark) #drawing {display:none}
-#cover.dark #light{display:none}
-#light{width:57%}
 #front{display:flex;justify-content:space-between;align-items:center;margin:1cqw 0}
 #primary{margin:auto 0}
 h1,h2,h3,p{margin:0}
@@ -32,9 +39,9 @@ h2{font-size:4.4cqw;line-height:1.1;font-weight:570;letter-spacing:-.05em;margin
 h3{font-size:2.25cqw;font-weight:600;letter-spacing:-.04em;margin:1.7cqw 0 .55cqw}
 p{font-size:1.85cqw;max-width:48ch;letter-spacing:-.014em}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3cqw;margin-bottom:3cqw}
-.plate{height:17cqw;display:grid;place-items:center;background:#e7e6e0}
+.plate{height:17cqw;display:grid;place-items:center;background:var(--panel)}
 .plate img{width:12cqw}
-.plate.dark{background:var(--ink)}
+.plate.graphite{background:var(--ink)}
 .plate.orange{background:var(--signal)}
 .swatch{padding:2cqw;height:10cqw;display:flex;align-items:end;justify-content:space-between;outline:1px solid #8884}
 .sample{padding:1.4cqw 0;margin-bottom:0;border-top:1px solid #86868066}
@@ -42,9 +49,16 @@ p{font-size:1.85cqw;max-width:48ch;letter-spacing:-.014em}
 .sample strong{font:600 3.8cqw Mono,monospace;letter-spacing:-.05em}
 button{border:1px solid #8888;border-radius:3px;padding:6px 10px;background:transparent;color:inherit;cursor:pointer}
 button[aria-pressed=true]{background:var(--signal);color:var(--ink);border-color:transparent}
-nav{display:flex;gap:5px}
-#cover{color-scheme:light}
-#cover.dark{color-scheme:dark}
+nav{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;margin:auto;max-width:1060px;background:var(--surface);padding:10px min(5vw,52px);border-bottom:1px solid #86868066;font:500 13px Mono,monospace}
+nav button{font:inherit;display:flex;align-items:center;gap:10px;min-height:40px;border:none}
+button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+[role=switch] span{display:flex;width:38px;padding:3px;border-radius:12px;background:var(--ink)}
+[role=switch] i{width:16px;height:16px;border-radius:50%;background:var(--paper)}
+[aria-checked=true] span{background:var(--signal)}
+[aria-checked=true] i{background:var(--ink);transform:translateX(16px)}
+#signal{min-height:36px}
+:root:not(.dark) #signal{visibility:hidden}
+.ink{background:var(--paper);padding:1cqw}
 #cover .line{margin-bottom:4cqw}
 #cover p{max-width:32cqw}
 #cover .line img{width:9cqw}
@@ -61,18 +75,31 @@ nav{display:flex;gap:5px}
  .sheet{padding:10px 0}.sample strong{font-size:21px}.swatch{height:68px}
  #cover .line p{font-size:12px}#cover .line{flex-wrap:wrap}
 }
+@media (prefers-reduced-motion:no-preference){
+  :root{view-transition-name:none}
+  section{view-transition-name:match-element}
+  .pointer-theme nav{transition:background-color 260ms ease,color 180ms ease}
+  .pointer-theme [role=switch] span{transition:background-color 150ms ease}
+  .pointer-theme [role=switch] i{transition:transform 150ms cubic-bezier(.77,0,.175,1),background-color 150ms ease}
+  #hero{view-transition-name:theme-logo}
+  /* Keep the sticky switch above the sheets while scrolled. */
+  ::view-transition{pointer-events:none;clip-path:inset(61px 0 0)}
+  ::view-transition-group(*){animation-duration:260ms}
+  ::view-transition-group(theme-logo){animation-duration:180ms}
+  ::view-transition-old(*),::view-transition-new(*){animation-timing-function:ease}
+}
 @page{size:270mm 180mm;margin:0}
 @media print{
  *{print-color-adjust:exact}
  section{margin:0;max-width:none;break-after:page;height:180mm}
- .sheet{height:100%;min-height:0}nav{display:none}
+ .sheet{height:100%;min-height:0}nav,button{display:none}
 }
 </style>
-<section id="cover" class="dark"><div class="sheet">
-<header>PC / IDENTITY &nbsp; 01<nav aria-label="Logo colour"><button aria-pressed="true">Graphite</button><button>Paper</button><button>Signal</button></nav></header>
-<div id="primary"><div id="front"><img id="hero" src="../../public/brand/lockup-reverse.svg" alt="PlanCheck">
-<img id="drawing" src="../../public/brand/house-dark.svg" alt="House study">
-<img id="light" src="../../public/brand/house.svg" alt="House study"></div>
+<nav aria-label="Appearance">PlanCheck / Identity<button type="button" role="switch" aria-checked="false">Dark mode<span aria-hidden="true"><i></i></span></button></nav>
+<section id="cover"><div class="sheet">
+<header>PC / IDENTITY &nbsp; 01<button id="signal" aria-pressed="false">Signal logo</button></header>
+<div id="primary"><div id="front"><img id="hero" src="../../public/brand/lockup.svg" alt="PlanCheck">
+<img id="drawing" src="../../public/brand/house.svg" alt="House study"></div>
 <div class="line"><h1>More architecture.<br>Less paperwork.</h1><p>PDF drawing checks for South African practices preparing for council submission.</p></div></div>
 <footer>01 / 04 <span>PLANCHECK &nbsp; / &nbsp; BY VEDALKEN DEV</span></footer>
 </div></section>
@@ -81,18 +108,18 @@ nav{display:flex;gap:5px}
 <h2>One grid. Three sizes.</h2>
 <div class="grid">
 <div><div class="plate"><img src="../../public/brand/mark.svg" alt="Full mark"></div><h3>Full mark</h3><p>Use the 12 × 12 grid at 32 px and above. The stem reaches the bottom row. Keep two grid spaces clear around the mark.</p></div>
-<div><div class="plate dark"><img src="../../public/brand/app.svg" alt="App icon"></div><h3>App tile</h3><p>Keep the orange mark inside its graphite tile. Supply square artwork and let the operating system apply its own corner radius.</p></div>
+<div><div class="plate graphite"><img src="../../public/brand/app.svg" alt="App icon"></div><h3>App tile</h3><p>Keep the orange mark inside its graphite tile. Supply square artwork and let the operating system apply its own corner radius.</p></div>
 <div><div class="plate orange"><img src="../../public/brand/small.svg" alt="Small mark"></div><h3>Small mark</h3><p>Below 32 px, switch to the 5 × 6 P. The tighter shape keeps the opening clear. Use the dedicated favicon in browser tabs.</p></div>
 </div>
-<div class="note"><img src="../../public/brand/lockup-ink.svg" alt="Single ink signature"><p>Use the one-ink signature for stamps and low-resolution printers. Keep it at least 32 mm wide in print or 160 px on screen.</p></div>
+<div class="note"><img class="ink" src="../../public/brand/lockup-ink.svg" alt="Single ink signature"><p>Use the one-ink signature for stamps and low-resolution printers. Keep it at least 32 mm wide in print or 160 px on screen.</p></div>
 <footer>02 / 04 <span>USE THE OUTLINED WORDMARK</span></footer>
 </div></section>
 <section><div class="sheet">
 <header>PC / SPECIFICATION <span>03 &nbsp; COLOUR + TYPE</span></header>
 <h2>Ink first. Signal sparingly.</h2>
 <div class="grid">
-<div class="swatch dark"><label>Graphite</label><code>#191918</code></div>
-<div class="swatch"><label>Paper</label><code>#F5F4EF</code></div>
+<div class="swatch graphite"><label>Graphite</label><code>#191918</code></div>
+<div class="swatch paper"><label>Paper</label><code>#F5F4EF</code></div>
 <div class="swatch orange"><label>Signal</label><code>#FF8853</code></div>
 </div>
 <div class="sample"><strong>A–102 / REV 03</strong><p>Geist Mono Semibold for drawing numbers and reference labels. Keep the tighter spacing in the logo only.</p></div>
@@ -103,7 +130,7 @@ nav{display:flex;gap:5px}
 <section><div class="sheet">
 <header>PC / APPLICATION <span>04 &nbsp; REVIEW WORKFLOW</span></header>
 <h2>Show the work in progress.</h2>
-<div class="note"><img style="width:10cqw;color-scheme:light" src="../../public/brand/scan.svg" alt="Scanning"><div><h3>Reading the drawing</h3><p>Use the row scan only while work is running. Keep a visible status label. Reduced motion leaves the dots still.</p></div></div>
+<div class="note"><img style="width:10cqw" src="../../public/brand/scan.svg" alt="Scanning"><div><h3>Reading the drawing</h3><p>Use the row scan only while work is running. Keep a visible status label. Reduced motion leaves the dots still.</p></div></div>
 <div class="sample"><img style="width:35cqw" src="../../public/brand/lockup.svg" alt="PlanCheck"><code>DRAWING AUDIT &nbsp; / &nbsp; A–102</code></div>
 <div class="grid">
 <div><h3>Identify the sheet</h3><p>Keep the project, drawing reference and revision close to the findings.</p></div>
@@ -113,11 +140,29 @@ nav{display:flex;gap:5px}
 <footer>04 / 04 <span>PRE-SUBMISSION REVIEW</span></footer>
 </div></section>
 <script>
-const cover=document.querySelector('#cover'), hero=document.querySelector('#hero')
-const buttons=document.querySelectorAll('button')
-buttons.forEach((button,i)=>button.onclick=()=>{
- cover.className=['dark','','dark'][i]
- hero.src=['../../public/brand/lockup-reverse.svg','../../public/brand/lockup.svg','../../public/brand/lockup-signal.svg'][i]
- buttons.forEach(item=>item.setAttribute('aria-pressed',item===button))
-})
+const theme = document.querySelector('[role=switch]')
+const signal = document.querySelector('#signal')
+const hero = document.querySelector('#hero')
+function updateTheme() {
+  document.documentElement.classList.toggle('dark', dark)
+  theme.setAttribute('aria-checked', String(dark))
+  signal.setAttribute('aria-pressed', 'false')
+  if (hero.src.endsWith('/lockup-signal.svg')) hero.src = '../../public/brand/lockup.svg'
+}
+updateTheme()
+theme.onclick = event => {
+  document.documentElement.classList.toggle('pointer-theme', event.detail > 0)
+  dark = !dark
+  if (event.detail && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    document.startViewTransition(updateTheme)
+  } else {
+    updateTheme()
+  }
+  try { localStorage.setItem('plancheck-guide-theme', dark ? 'dark' : 'light') } catch {}
+}
+signal.onclick = () => {
+  const active = signal.getAttribute('aria-pressed') !== 'true'
+  signal.setAttribute('aria-pressed', String(active))
+  hero.src = active ? '../../public/brand/lockup-signal.svg' : '../../public/brand/lockup.svg'
+}
 </script></html>
