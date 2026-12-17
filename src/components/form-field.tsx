@@ -7,15 +7,15 @@ import { useState } from "react";
 const COPY: Record<string, { missing: string; mismatch: string }> = {
   email: {
     missing: "Enter the email you use at work.",
-    mismatch: "Write an email address.",
+    mismatch: "Enter a valid email address.",
   },
   name: {
-    missing: "Write your name as you use it at work.",
-    mismatch: "Write your name as you use it at work.",
+    missing: "Enter your name.",
+    mismatch: "Enter your name.",
   },
   position: {
-    missing: "Say the seat you occupy. Principal, technologist, intern.",
-    mismatch: "Say the seat you occupy. Principal, technologist, intern.",
+    missing: "Enter your role at the practice.",
+    mismatch: "Enter your role at the practice.",
   },
 };
 

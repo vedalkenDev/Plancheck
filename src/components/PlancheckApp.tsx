@@ -10,7 +10,6 @@ import { PdfPageView } from "@/components/PdfPageView";
 import { ReviewDock } from "@/components/ReviewDock";
 import { SansBook } from "@/components/SansBook";
 import { BrandLockup, ScanMark } from "@/components/brand";
-import { ScanLoader } from "@/components/scanner/figure";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import type { CheckEvidence, AuditSample } from "@/data/types";
@@ -270,37 +269,36 @@ export function PlancheckApp({ userEmail }: PlancheckAppProps) {
         onChange={event => { if (event.target.files?.length && canLeave()) void onFile(event.target.files[0], true); event.target.value = ""; }}/>
       {error && <p className="bg-destructive/10 px-5 py-3 text-center text-sm text-destructive" role="alert">{error}</p>}
       {reading ? <main className="flex w-full flex-1 flex-col items-center justify-center gap-5 px-4 py-6" aria-busy="true">
-        <div className="w-full max-w-xl"><ScanLoader/></div>
         <ReadProgress progress={progress}/>
         <Button variant="outline" onClick={() => { runId.current++; setReading(false); }}>Cancel</Button>
       </main> : !viewed ? (
         <DrawingStart busy={busy} drop={onFile} choose={() => inputRef.current?.click()}/>
       ) : (
         <EvidenceContext.Provider value={{ selected: selection?.selected ?? null, group: selection?.group, select }}>
-          <main className="flex flex-1 flex-col md:h-[calc(100dvh-3.75rem)] md:flex-none">
-            <div className="flex flex-wrap items-center gap-2 border-b bg-card px-3 py-2.5 sm:px-5">
+          <main className="review-shell flex flex-1 flex-col md:h-[calc(100dvh-3.75rem)] md:flex-none">
+            <div className="review-tools flex flex-wrap items-center gap-2 border-b bg-card px-3 py-2 sm:px-5">
               <Button variant="ghost" size="icon" disabled={busy} title="New drawing" aria-label="New drawing" onClick={() => { if (canLeave()) reset(); }}><ArrowLeft/></Button>
               <h2 className="technical-label min-w-0 flex-1 truncate text-sm" title={viewed.audit.label}>{viewed.audit.label}</h2>
               <div className="flex w-full items-center gap-2 max-sm:justify-between sm:w-auto">
-                <Button aria-label={viewed.entry ? "Saved on this device" : "Save on this device"} variant="ghost" disabled={busy || !!viewed.entry} className="w-[4.7rem]" onClick={() => void manage(save)}><Save/>{viewed.entry ? "Saved" : "Save"}</Button>
+                <Button aria-label={viewed.entry ? "Saved on this device" : "Save on this device"} variant="ghost" title="Save PDF and review in this browser" disabled={busy || !!viewed.entry} className="w-[4.7rem]" onClick={() => void manage(save)}><Save/>{viewed.entry ? "Saved" : "Save"}</Button>
                 <Button aria-label="Compare revised PDF" variant="ghost" disabled={busy} onClick={() => revisionRef.current?.click()}><GitCompare/>Compare<span className="hidden lg:inline">revision</span></Button>
                 <Exports audit={viewed.audit} extract={viewed.extract} pdfBytes={viewed.pdfBytes} done={done} comparison={comparison}/>
               </div>
             </div>
-            <div className="grid min-h-0 flex-1 md:grid-cols-[minmax(0,1fr)_clamp(22rem,34vw,30rem)]">
-              <section aria-label="Drawing" className="flex h-[42dvh] min-h-64 min-w-0 flex-col md:h-auto md:min-h-0">
+            <div className="review-grid grid min-h-0 flex-1 md:grid-cols-[minmax(0,1fr)_clamp(22rem,34vw,30rem)]">
+              <section aria-label="Drawing" className="review-plan flex min-h-0 min-w-0 flex-col">
                 <DrawingPane pdfBytes={viewed.pdfBytes} label={viewed.audit.label} audit={viewed.audit}
                   sheets={viewed.extract.sheets} sheetIndex={sheetIndex} onSheet={changeSheet}
                   done={done} setDone={setDone} busy={busy}/>
               </section>
-              <fieldset disabled={saving} className="min-h-0 min-w-0 border-l bg-card md:overflow-y-auto">
+              <fieldset disabled={saving} className="min-h-0 min-w-0 border-l bg-card overflow-y-auto">
                 <Findings audit={viewed.audit} done={done} setDone={setDone} comparison={comparison}/>
               </fieldset>
             </div>
-            <p className="border-t px-4 py-2 text-xs text-muted-foreground max-md:order-first max-md:min-h-12" role="status">
+            <p className="border-t px-4 py-2 text-xs text-muted-foreground max-md:py-1.5" role="status">
               {saving ? "Accessing device storage…" : viewed.entry
                 ? "Saved on this device. Review ticks save automatically."
-                : "Unsaved · Saving keeps the PDF and review in this browser after sign-out. Use a trusted device."}
+                : "Unsaved. Save only on a trusted device. Files stay here after sign-out."}
               {viewed.previous && !viewed.previous.id && " The previous PDF is unsaved. This comparison is temporary."}
             </p>
           </main>
@@ -382,7 +380,7 @@ function SheetSwitcher({
       >
         <ChevronLeft />
       </Button>
-      <p className="technical-label shrink-0 text-xs tabular-nums">
+      <p className="sheet-count technical-label shrink-0 text-xs tabular-nums">
         Sheet {sheetIndex + 1} of {sheets.length}
       </p>
       <Button
@@ -531,7 +529,7 @@ function ReadProgress({
   return (
     <div className="flex min-h-20 w-full max-w-sm flex-col items-center gap-2 text-center">
       <p role="status" className="technical-label flex items-center gap-3 text-sm">
-        <span className="size-8 shrink-0"><ScanMark /></span>
+        <span className="size-11 shrink-0"><ScanMark /></span>
         {headline}
       </p>
       {eta ? <p className="text-xs text-muted-foreground">{eta}</p> : null}

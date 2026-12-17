@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { BrandLockup } from "@/components/brand";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -8,11 +9,11 @@ export function Access({ children }: { children: ReactNode }) {
     <main className={`public-screen ${styles.access}`}>
       <div className={styles.panel}>
         <header>
-          <BrandLockup />
+          <Link href="/" aria-label="PlanCheck home"><BrandLockup /></Link>
           <ThemeToggle className="size-10 rounded-full border-0 bg-transparent shadow-none" />
         </header>
         <section className={styles.content}>{children}</section>
-        <footer>Pre-submission review only. Municipal approval and professional sign-off remain separate.</footer>
+        <footer>PlanCheck helps you review drawings. Your practice and municipality remain responsible for sign-off and approval.</footer>
       </div>
       <figure className={styles.drawing}>
         <div className={styles.index}>

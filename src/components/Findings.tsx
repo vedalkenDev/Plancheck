@@ -7,13 +7,18 @@ import type { AuditSample, Check } from "@/data/types";
 import type { Comparison } from "@/lib/revisions";
 import { DISCLAIMER, ENGINE_NOTE, howLabel } from "@/lib/checklist";
 
-function Locate({ row }: { row: Check }) {
-  const viewer = useContext(EvidenceContext);
+function evidenceFor(row: Check) {
   const sources = row.evidence?.filter(source => source.page) ?? [];
   const firstFailure = row.observations?.find(item => item.status === "fail")?.evidence?.[0];
   const target = sources.find(item => item.page === firstFailure?.page && item.quote === firstFailure?.quote) ?? sources[0];
+  return { target, sources };
+}
+
+function Locate({ row }: { row: Check }) {
+  const viewer = useContext(EvidenceContext);
+  const { target, sources } = evidenceFor(row);
   if (!viewer || !target) return null;
-  return <button type="button" className="flex items-center gap-1.5 rounded-md bg-primary/10 px-2 py-1.5 text-xs font-medium text-primary hover:bg-primary/20 aria-pressed:ring-1"
+  return <button type="button" className="flex items-center gap-1.5 min-h-9 text-[13px] font-medium text-primary underline-offset-4 hover:underline aria-pressed:underline"
     aria-pressed={!!viewer.selected && sources.includes(viewer.selected)}
     onClick={() => viewer.select(target, sources)}>
     <LocateFixed size={15}/>Show on sheet {target.page}
@@ -43,7 +48,7 @@ export function Findings({audit, comparison, done, setDone}: {
       <div className="space-y-2 px-6 pt-6">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-2xl font-medium tracking-[-.045em]">Findings</h2>
-          <span className="technical-label text-[11px] text-muted-foreground">SANS 10400</span>
+          <span className="text-xs text-muted-foreground">SANS 10400</span>
         </div>
         <details className="text-xs text-muted-foreground">
           <summary className="flex cursor-pointer list-none items-center gap-1.5 pb-1 text-[13px]">{audit.verdict}<ChevronDown size={14}/></summary>
@@ -52,7 +57,8 @@ export function Findings({audit, comparison, done, setDone}: {
         </details>
         {comparison && <RevisionPanel comparison={comparison}/>}
       </div>
-      <div className="finding-tabs sticky top-0 z-10 mt-4 flex justify-between border-b bg-card px-6" role="group" aria-label="Filter findings">
+      <div className="sticky top-0 z-10 mt-3 border-b bg-card">
+        <div className="finding-tabs flex justify-between" role="group" aria-label="Filter findings">
         {groups.map(({label, count, color}, i) => (
           <button key={label} aria-pressed={i === index} onClick={event => {
             setIndex(i);
@@ -64,24 +70,31 @@ export function Findings({audit, comparison, done, setDone}: {
           </button>
         ))}
       </div>
-      <div className="px-6" aria-live="polite">
-        {index === 0 && group.count > 0 && <div className="flex items-center gap-3 pt-5 text-xs text-muted-foreground">
-          <span className="max-w-1/2 tabular-nums">{remaining ? `${remaining} of ${group.count} fixes left` : "All marked done · Compare a revision to verify"}</span>
-          <div className="flex flex-1 flex-wrap justify-end gap-1">
-            {audit.failed.map((row, i) => (
-              <a key={row.id} className="finding-link" data-done={!!done[row.id]} href={`#${listId}-${i}`}
-                aria-label={`Jump to ${row.check}${done[row.id] ? ", marked done" : ""}`} title={row.check}
-                onClick={event => {
-                  event.preventDefault();
-                  const target = document.getElementById(`${listId}-${i}`);
-                  target?.focus({ preventScroll: true });
-                  target?.scrollIntoView({ block: "start" });
-                }}>
-                {String(i + 1).padStart(2, "0")}
-              </a>
-            ))}
+        {index === 0 && group.count > 0 && (
+          <div className="flex items-center gap-3 border-t px-6 py-2 text-xs text-muted-foreground max-sm:px-4">
+            <span role="status" className="tabular-nums">{remaining ? `${remaining} of ${group.count} fixes left` : "Compare a revision to verify fixes"}</span>
+            <select aria-label="Jump to failed check" className="ml-auto h-9 w-28 cursor-pointer bg-card text-[13px] font-medium text-foreground"
+              value="" onChange={event => {
+                const i = Number(event.target.value);
+                const row = audit.failed[i];
+                if (!row) return;
+                const { target, sources } = evidenceFor(row);
+                viewer?.select(target ?? null, sources);
+                const item = document.getElementById(`${listId}-${i}`);
+                item?.focus({ preventScroll: true });
+                item?.scrollIntoView({ block: "start" });
+              }}>
+              <option value="" disabled>Jump to fix</option>
+              {audit.failed.map((row, i) => (
+                <option key={row.id} value={i}>
+                  {String(i+1).padStart(2, "0")} · {row.check}{done[row.id] ? " · Done" : ""}
+                </option>
+              ))}
+            </select>
           </div>
-        </div>}
+        )}
+      </div>
+      <div className="px-6">
         {!group.count && <p className="py-5 text-muted-foreground">{["No failed checks found.", "No items need further review.", "No passing checks yet."][index]}</p>}
         <ul key={group.label} className="divide-y">
           {index === 1 && warnings.map(warning => <li key={warning} className="py-4 text-amber-800 dark:text-amber-300">{warning}</li>)}
@@ -93,20 +106,20 @@ export function Findings({audit, comparison, done, setDone}: {
               </p>
               <div className="flex items-start gap-3">
                 <div className="flex-1">
-                  <h3 className={`text-base font-semibold tracking-[-.02em] ${done[row.id] ? "text-muted-foreground line-through" : ""}`}>{row.check}</h3>
+                  <h3 className={`text-lg font-semibold tracking-[-.025em] ${done[row.id] ? "text-muted-foreground line-through" : ""}`}>{row.check}</h3>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {howLabel(row)}
                   </p>
                 </div>
-                {row.status === "fail" && <label className="flex min-h-7 cursor-pointer items-center gap-2 text-xs font-medium">
+                {row.status === "fail" && <label className="flex min-h-9 cursor-pointer items-center gap-2 text-xs font-medium">
                   <Checkbox checked={!!done[row.id]} aria-label={`Mark ${row.check} done`}
                     className="border-muted-foreground" onCheckedChange={value => setDone({...done,[row.id]:value === true})}/>
                   Done
                 </label>}
               </div>
               <p className="mt-3 leading-[1.55] text-muted-foreground">{row.detail}</p>
-              {"adjust" in row && row.adjust !== row.detail && <p className="mt-3 border-l-2 border-primary/65 bg-primary/5 px-3 py-2.5 leading-[1.55]">
-                <strong className="mr-1.5 font-semibold">{row.status === "fail" ? "Fix" : "Verify"}</strong>{row.adjust}
+              {"adjust" in row && row.adjust !== row.detail && <p className="mt-2 leading-[1.55]">
+                <strong className="mr-1.5 font-semibold text-primary">{row.status === "fail" ? "Fix" : "Verify"}</strong>{row.adjust}
               </p>}
               <div className="mt-3 flex flex-wrap items-baseline gap-x-3 empty:hidden">
                 <Locate row={row}/>

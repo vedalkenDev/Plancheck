@@ -26,11 +26,8 @@ export function DrawingStart({ busy, choose, drop }: {
     >
       <div className="drawing-desk">
         <section className="drawing-prompt">
-          <p className="technical-label flex items-center gap-2 text-xs text-primary">
-            <span className="size-2 rounded-full bg-current"/> SANS 10400
-          </p>
           <h2>{dragging ? "Drop PDF" : "New review"}</h2>
-          <p className="drawing-summary">Check your plans against selected SANS requirements before council submission.</p>
+          <p className="drawing-summary">Open a drawing set to check selected SANS 10400 requirements before submission.</p>
           <div className="drawing-actions">
             <Button disabled={busy} onClick={choose} size="lg">
               <FileUp/>Open PDF
@@ -43,7 +40,7 @@ export function DrawingStart({ busy, choose, drop }: {
         <figure className="drawing-model" data-exploded={exploded && !dragging}>
           <Pavilion />
           <figcaption>
-            <span>01 &nbsp;/&nbsp; Pavilion</span>
+            <span>Pavilion study</span>
             <button type="button" aria-pressed={exploded} onClick={() => setExploded(!exploded)}>
               <Layers2 size={15}/>Exploded view
             </button>
@@ -52,7 +49,7 @@ export function DrawingStart({ busy, choose, drop }: {
       </div>
       <footer className="drawing-foot">
         <p className="flex items-center gap-2"><LockKeyhole size={14}/>Files stay on this device.</p>
-        <span className="hidden sm:block">Pre-submission review</span>
+        <span className="hidden sm:block">PDF review only · No municipal approval</span>
       </footer>
     </main>
   );

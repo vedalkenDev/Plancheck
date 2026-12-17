@@ -3,12 +3,12 @@ import { FindingEvidence } from "./FindingEvidence";
 
 export function RevisionPanel({ comparison }: { comparison: Comparison }) {
   return (
-    <details className="rounded-xl border bg-card p-4 text-sm">
+    <details className="border-t pt-3 text-sm">
       <summary className="cursor-pointer font-medium">
         Compared with {comparison.previous}
-        <span className="mt-3 flex flex-wrap gap-2">
+        <span className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
           {summary(comparison).map(count => (
-            <span className="rounded-md bg-muted px-2 py-1 text-xs tabular-nums" key={count}>{count}</span>
+            <span className="font-mono text-xs text-muted-foreground tabular-nums" key={count}>{count}</span>
           ))}
         </span>
       </summary>

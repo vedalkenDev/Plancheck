@@ -102,28 +102,11 @@
 }
 .workspace .finding-tabs { gap: .35rem; padding-inline: 1rem; }
 .finding-tabs button { flex: 1; }
-.finding-tabs button[aria-pressed="true"] {
-  background: linear-gradient(transparent, color-mix(in srgb, var(--foreground) 4%, transparent));
-}
-.finding-tabs button .font-mono {
-  min-width: 1.3rem;
-  line-height: 1.3rem;
-  border-radius: 4px;
-  background: var(--muted);
-}
-.finding-link {
-  display: grid;
-  place-items: center;
-  min-width: 28px;
-  min-height: 28px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  font: 500 12px var(--font-geist-mono, monospace);
-  color: var(--foreground);
-}
-.finding-link[data-done="true"] { text-decoration: line-through; color: var(--muted-foreground); }
-.finding-link:hover { border-color: currentColor; color: var(--primary); }
-.finding-row { scroll-margin-top: 3.5rem; }
+.finding-tabs button .font-mono { font-variant-numeric: tabular-nums; }
+.finding-row { scroll-margin-top: 6.75rem; }
+.finding-row:focus-visible { outline-offset: -1px; }
+.finding-list summary { min-height: 26px; }
+.finding-list details[open] > summary svg { transform: rotate(180deg); }
 .finding-row[data-located="true"] { box-shadow: -21px 0 0 -18px var(--primary); }
 .finding-row[data-located="true"] .technical-label { color: var(--primary); }
 @media (max-width: 639px) {
@@ -132,5 +115,22 @@
   .workspace .desk-header .brand-lockup { max-width: calc(100% - 8px); }
   .workspace .finding-list > div { padding-inline: 1rem; }
   .workspace .finding-list .finding-tabs { padding-inline: .5rem; }
-  .workspace .finding-link { min-width: 34px; min-height: 34px; }
+  .workspace .finding-list > div:has(.finding-tabs) { padding-inline: 0; }
+}
+
+@media (max-width: 767px) {
+  .review-shell { height: calc(100dvh - 60px); min-height: 550px; flex: none; }
+  .review-tools { gap: 2px; padding-block: 4px; }
+  .review-grid { grid-template-rows: minmax(215px, 46%) minmax(0,1fr); }
+  .review-plan { border-bottom: 1px solid var(--border); }
+  .review-grid fieldset { border: 0; }
+  .finding-list > div:first-child { padding-top: 14px; }
+  .finding-list .finding-tabs button { gap: 6px; }
+}
+
+@media (min-width: 380px) and (max-width: 1023px) {
+  .review-plan .pdf-tools { padding-inline: 6px; gap: 4px; flex-wrap: nowrap; }
+  .review-plan .pdf-tools > div:first-child { flex: 1 1 0; }
+  .review-plan .sheet-count { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .review-plan .pdf-tools select { padding-inline: 4px; }
 }

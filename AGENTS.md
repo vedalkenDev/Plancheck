@@ -12,6 +12,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 For substantial Plancheck tasks, delegate the investigation, implementation and verification to one Codex subagent using `gpt-6.3-astra`. Keep large file reads and logs in the subagent's context. Ask it to return a short summary of changes, test results and unresolved issues. The parent reviews the relevant changes and reports the outcome. Subagents should work directly without further delegation.
 
+For code navigation, start with `graphify query "SymbolName" --budget 500` when the local graph exists. Read the relevant source lines to verify the result. Refresh stale data with `bash graphify-out/refresh.sh` if available.
+
 ## PlanCheck identity
 
 For visual, marketing or report work, read [DESIGN.md](DESIGN.md) and [brand.json](brand.json). Use the listed assets and check both colour themes.

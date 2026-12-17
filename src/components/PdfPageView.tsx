@@ -228,7 +228,7 @@ export function PdfPageView({
           {status}
         </p>
       )}
-      <div className="flex shrink-0 flex-wrap items-center justify-center gap-2 border-t bg-card px-3 py-2">
+      <div className="pdf-tools flex shrink-0 flex-wrap items-center justify-center gap-2 border-t bg-card px-3 py-2">
         {sheets && <div className="flex min-w-0 flex-1 items-center max-lg:basis-full">
           {sheets}
           <div className="ml-auto lg:hidden">{expand}</div>
