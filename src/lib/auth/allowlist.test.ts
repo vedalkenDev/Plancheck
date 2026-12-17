@@ -185,6 +185,13 @@ describe("auth paths", () => {
     assert.equal(isPublicPath("/api/sans/pdf"), false);
   });
 
+  it("lets unknown pages reach the 404 while protecting the workspace and APIs", () => {
+    assert.equal(isPublicPath("/missing"), true);
+    assert.equal(isPublicPath("/plancheck/missing"), true);
+    assert.equal(isPublicPath("/plancheck/"), false);
+    assert.equal(isPublicPath("/api/other"), false);
+  });
+
   it("rejects open redirects in next=", () => {
     assert.equal(safeNextPath("/plancheck"), "/plancheck");
     assert.equal(safeNextPath("//evil.test"), "/plancheck");

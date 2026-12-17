@@ -1,12 +1,6 @@
 export function isPublicPath(pathname: string) {
-  return (
-    pathname === "/" ||
-    pathname === "/manifest.webmanifest" ||
-    pathname === "/brand/favicon.ico" ||
-    pathname === "/login" ||
-    pathname === "/waitlist" ||
-    pathname.startsWith("/auth/")
-  );
+  // Let Next render its 404 for unmatched pages instead of sending them to sign-in.
+  return pathname !== "/plancheck" && pathname !== "/plancheck/" && !pathname.startsWith("/api/");
 }
 
 export function safeNextPath(next: string | null | undefined, fallback = "/plancheck") {
