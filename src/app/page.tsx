@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUpRight, ArrowRight, Plus, LockKeyhole } from "lucide-r
 import { ThemeToggle } from "@/components/theme-toggle";
 import { BrandLockup } from "@/components/brand";
 import { DrawingPreview } from "./drawing-preview";
+import { PavilionMotion } from "./pavilion-motion";
 import { RevisionExample } from "./revision-example";
 import styles from "./landing.module.css";
 
@@ -139,7 +140,7 @@ export default function Home() {
         <section className={styles.end}>
           <div className={styles.wrap}>
             <div><h2>More architecture.<br />Less paperwork.</h2><Join /></div>
-            <div className={styles.house} aria-hidden />
+            <PavilionMotion />
           </div>
         </section>
       </main>

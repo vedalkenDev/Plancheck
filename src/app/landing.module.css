@@ -162,7 +162,13 @@
 .end .wrap { display: grid; grid-template-columns: 48% 52%; align-items: center; padding-block: 36px; }
 .end h2 { font-size: clamp(38px,4.6vw,74px); }
 .end .cta { margin-top: 32px; color: var(--graphite); background: var(--signal); }
-.house { aspect-ratio: 840/610; background: center / contain no-repeat url('/brand/house-dark.svg'); }
+.pavilion {
+  width: 100%;
+  aspect-ratio: 910/658;
+  mask-image: linear-gradient(to right, transparent, black 4%, black 96%, transparent),
+              linear-gradient(to bottom, transparent, black 3%, black 97%, transparent);
+  mask-composite: intersect;
+}
 @media (hover: hover) {
   .landing a:not(.cta):hover { color: var(--primary); }
   .landing .cta:hover { color: var(--background); background: var(--foreground); }
@@ -200,6 +206,21 @@
   .detail { padding-block: 13px; font-size: 14px; }
   .label { font-size: 11px; }
   .caption { padding: 12px 0; font-size: 10px; letter-spacing: 0; }
+}
+@keyframes trace {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes dimension {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .highlight rect, .dimension path:first-child {
+    stroke-dasharray: 1;
+    animation: trace 320ms ease-out;
+  }
+  .dimension text { animation: dimension 550ms cubic-bezier(.33, 0, .67, 1); }
 }
 @media (prefers-reduced-motion: reduce) {
   .landing a, .landing button { transition: none; }

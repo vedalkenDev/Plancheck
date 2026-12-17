@@ -83,7 +83,7 @@ export function DrawingPreview() {
                   <text x="399" y="232">RISER 175</text><text x="414" y="365">POOL</text>
                 </g>
                 <g className={styles.highlight}>
-                  <rect x={issue.x} y={issue.y} width={issue.width} height={issue.height} fill="currentColor" fillOpacity=".14" strokeWidth="2"/>
+                  <rect key={issue.part} pathLength="1" x={issue.x} y={issue.y} width={issue.width} height={issue.height} fill="currentColor" fillOpacity=".14" strokeWidth="2"/>
                 </g>
               </svg>
               {!zoom && findings.map((finding, i) => (
