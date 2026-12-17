@@ -1,6 +1,7 @@
 {
   "version": 1,
   "name": "PlanCheck",
+  "url": "https://plancheck.vedalken.dev",
   "creator": "Vedalken Dev",
   "locale": "en-ZA",
   "guidelines": "DESIGN.md",

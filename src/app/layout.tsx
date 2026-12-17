@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     ],
     apple: "/brand/apple-touch-icon.png",
   },
-  metadataBase: new URL("https://plancheck-eight.vercel.app"),
+  metadataBase: new URL("https://plancheck.vedalken.dev"),
   title: "PlanCheck",
   description:
     "Check PDF drawings against selected SANS 10400 requirements before council submission.",

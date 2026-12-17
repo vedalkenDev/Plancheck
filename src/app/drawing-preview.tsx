@@ -18,6 +18,7 @@ export function DrawingPreview() {
       <div className={styles.caption}>
         <span>Illustrative review</span><span>A–101 / Ground floor</span>
       </div>
+      <div className={styles.drawing}>
       <svg viewBox="0 0 590 425" className={styles.plan} aria-hidden="true" fill="none" stroke="currentColor">
         <defs>
           <pattern id="water" width="9" height="9" patternUnits="userSpaceOnUse">
@@ -57,10 +58,22 @@ export function DrawingPreview() {
         </g>
         <g className={styles.highlight}>
           <rect x={issue.x} y={issue.y} width={issue.width} height={issue.height} fill="currentColor" fillOpacity=".14" strokeWidth="2"/>
-          <circle cx={issue.x+issue.width} cy={issue.y} r="15" fill="currentColor" stroke="none"/>
-          <text x={issue.x+issue.width} y={issue.y+4} textAnchor="middle" fontSize="12" fill="var(--primary-foreground)" stroke="none">0{index+1}</text>
         </g>
       </svg>
+      {findings.map((finding, i) => (
+        <button
+          key={finding.part}
+          type="button"
+          className={styles.pin}
+          style={{ left: `${100 * (finding.x + finding.width) / 590}%`, top: `${100 * finding.y / 425}%` }}
+          aria-pressed={i === index}
+          aria-label={`Inspect ${finding.title.toLowerCase()}`}
+          onClick={() => setIndex(i)}
+        >
+          {String(i+1).padStart(2, "0")}
+        </button>
+      ))}
+      </div>
       <figcaption>
         <div className={styles.controls}>
           <span><LocateFixed size={15} aria-hidden /> 0{index+1} / 0{findings.length} &nbsp; Part {issue.part}</span>
