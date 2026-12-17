@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, ArrowRight, Plus, LockKeyhole } from "lucide-react";
+import { ArrowDown, ArrowUpRight, ArrowRight, Plus, LockKeyhole } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { BrandLockup } from "@/components/brand";
 import { DrawingPreview } from "./drawing-preview";
@@ -40,12 +40,16 @@ export default function Home() {
           <div>
             <p className={styles.label}>For South African architects</p>
             <h1>Catch drawing issues before submission.</h1>
-            <p className={styles.lead}>Review your PDF against selected SANS 10400 requirements. Find missing dimensions and conflicting notes before your plans go to council.</p>
-            <Join />
-            <p className={styles.note}>We’ll email you when access opens.</p>
           </div>
-          <DrawingPreview />
+          <div>
+            <p className={styles.lead}>Review your PDF against selected SANS 10400 requirements. Find missing dimensions and conflicting notes before your plans go to council.</p>
+            <div className={styles.actions}>
+              <Join />
+              <a href="#demo">Try the demo <ArrowDown size={17} aria-hidden /></a>
+            </div>
+          </div>
         </section>
+        <DrawingPreview />
         <section className={styles.band} id="workflow">
           <div className={styles.wrap}>
             <div className={styles.row}>

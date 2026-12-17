@@ -186,3 +186,11 @@
 @media (prefers-reduced-motion: reduce) {
   .workspace * { transition: none !important; animation: none !important; }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 260ms;
+    animation-timing-function: ease;
+  }
+}

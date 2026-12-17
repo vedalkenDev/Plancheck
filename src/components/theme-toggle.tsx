@@ -1,6 +1,7 @@
 "use client";
 
 import { Moon, Sun } from "lucide-react";
+import { flushSync } from "react-dom";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,6 +13,17 @@ import {
 export function ThemeToggle({ className }: { className?: string }) {
   const { resolvedTheme, setTheme } = useTheme();
 
+  function toggleTheme() {
+    const apply = () => setTheme(resolvedTheme === "light" ? "dark" : "light");
+    if (!document.startViewTransition || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      apply();
+      return;
+    }
+
+    // Capture the new theme, including SVGs and logos, in a single paint.
+    document.startViewTransition(() => flushSync(apply));
+  }
+
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -21,7 +33,7 @@ export function ThemeToggle({ className }: { className?: string }) {
           size="icon"
           className={className}
           aria-label="Toggle dark and light mode"
-          onClick={() => setTheme(resolvedTheme === "light" ? "dark" : "light")}
+          onClick={toggleTheme}
         >
           <Sun className="hidden dark:block" />
           <Moon className="dark:hidden" />
