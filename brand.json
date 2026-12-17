@@ -66,6 +66,9 @@
     "icon512": "public/brand/icon-512.png",
     "social": "public/brand/social.png",
     "houseLight": "public/brand/house.svg",
+    "detailsFilm": "public/brand/details.mp4",
+    "detailsPoster": "public/brand/details.webp",
+    "detailsTimeline": "public/brand/details-timeline.webp",
     "pavilionMotion": "public/brand/pavilion.mp4",
     "pavilionPoster": "public/brand/pavilion.webp",
     "houseDark": "public/brand/house-dark.svg"

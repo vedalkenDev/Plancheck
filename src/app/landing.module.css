@@ -64,8 +64,13 @@
   align-items: center;
   gap: 9px;
 }
-.actions { flex-wrap: wrap; gap: 12px 26px; }
-.actions a:last-child { font-weight: 550; min-height: 44px; }
+.hero > div:last-child { container-type: inline-size; }
+.actions { flex-wrap: wrap; gap: 8px 20px; }
+@container (width < 510px) {
+  .actions .cta { width: 100%; }
+  .actions { justify-content: space-between; }
+}
+.actions a:not(.cta) { font-weight: 550; min-height: 44px; }
 .preview {
   scroll-margin-top: 96px;
   margin-bottom: clamp(56px, 7vw, 112px);

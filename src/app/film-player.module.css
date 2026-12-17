@@ -1,0 +1,114 @@
+.watch {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 550;
+}
+.watch span { color: var(--muted-foreground); font: 500 12px var(--mono); }
+.watch:hover { color: var(--primary); }
+
+body:has(.dialog[open]) { overflow: hidden; }
+.dialog {
+  margin: auto;
+  width: min(96vw, 1120px, max(340px, calc((100dvh - 170px) * 16 / 9)));
+  max-height: 98dvh;
+  background: var(--graphite);
+  color: var(--paper);
+  color-scheme: dark;
+  --primary: var(--signal);
+  border: 1px solid #ffffff21;
+  border-radius: 9px;
+}
+.dialog::backdrop { background: #10100feb; backdrop-filter: blur(8px); }
+.deck { display: flex; flex-direction: column; background: var(--graphite); }
+.deck[data-full=true] { width: 100vw; height: 100dvh; }
+.dialog:has([data-full=true]) { width: 100vw; max-width: none; max-height: 100dvh; border: none; border-radius: 0; }
+.deck video { width: 100%; aspect-ratio: 16/9; object-fit: contain; cursor: pointer; background: #101010; min-height: 0; }
+.deck[data-full=true] video { flex: 1; }
+.deck p { padding: 30px; }
+.deck a { color: var(--signal); }
+.head, .keys, .head span, .deck button { display: flex; align-items: center; }
+.head { justify-content: space-between; padding: 5px 14px 5px 20px; background: #20201f; font-size: 17px; font-weight: 500; }
+.head span::before { content: ""; width: 27px; height: 27px; margin-right: 12px; background: center/contain no-repeat url('/brand/mark-signal.svg'); }
+.deck button { justify-content: center; width: 40px; height: 40px; border-radius: 6px; }
+.deck svg { width: 18px; height: 18px; }
+.deck button:hover, .deck button[aria-pressed=true] { color: var(--signal); background: #ffffff0e; }
+.controls { position: relative; padding: 4px 20px 12px; container-type: inline-size; }
+.keys { gap: 5px; }
+.keys .play { border-radius: 50%; background: var(--signal); color: var(--graphite); margin-right: 6px; }
+.keys .play:hover { background: #ffac86; color: var(--graphite); }
+.keys select { padding: 0 8px; margin-left: auto; height: 40px; border-radius: 5px; font: 500 13px var(--mono); background: #2d2d2b; cursor: pointer; }
+.time { position: absolute; bottom: 32px; left: 174px; transform: translateY(50%); font: 13px var(--mono); pointer-events: none; }
+.time span { color: #b7b7af; }
+.track { position: relative; height: 32px; background: linear-gradient(#565652 0 0) 0 9px/100% 3px no-repeat; }
+.track::before { content: ""; position: absolute; top: 14px; width: 100%; height: 9px; background: linear-gradient(90deg,#99998f 1px,transparent 1px) 0 0/10% 9px repeat-x, linear-gradient(90deg,#656560 1px,transparent 1px) 0 0/1% 4px repeat-x; }
+.fill { position: absolute; top: 9px; height: 3px; background: var(--signal); }
+.fill::after { content: ""; position: absolute; right: -5px; top: -5px; width: 10px; height: 22px; background: var(--signal); clip-path: polygon(0 0,100% 0,100% 30%,60% 47%,60% 100%,40% 100%,40% 47%,0 30%); }
+.track input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; touch-action: none; }
+.track:has(:focus-visible), .keys select:focus-visible { outline: 2px solid var(--signal); }
+.peek {
+  position: absolute;
+  bottom: 40px;
+  width: 160px;
+  height: 90px;
+  transform: translateX(-50%);
+  background: url('/brand/details-timeline.webp') 0 0/400% 400%;
+  border-radius: 4px;
+  outline: 1px solid #777;
+  pointer-events: none;
+  display: flex;
+  justify-content: center;
+  align-items: end;
+}
+.peek span { font: 12px var(--mono); background: #111e; padding: 2px 5px; margin-bottom: 4px; }
+@container (max-width: 540px) {
+  .keys .step { display: none; }
+  .keys { gap: 0; }
+  .time { left: 72px; font-size: 11px; }
+  .keys select { font-size: 12px; padding-inline: 3px; }
+}
+@container (max-width: 355px) {
+  .time span { display: none; }
+  .keys button { width: 35px; }
+  .time { left: 56px; }
+  .keys .play { width: 40px; }
+}
+@media (max-width: 500px) {
+  .head { padding: 3px 6px 3px 12px; font-size: 15px; }
+  .controls { padding-inline: 10px; }
+}
+
+.teaser {
+  margin: 0 auto clamp(56px,7vw,112px);
+  width: min(87%,1320px);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 9px;
+  background: var(--graphite);
+  color: var(--paper);
+  --primary: var(--signal);
+  aspect-ratio: 2.8;
+}
+.teaser canvas, .mark { position: absolute; inset: 50% auto auto 50%; translate: -50% -50%; }
+.teaser canvas { width: 100%; aspect-ratio: 16/9; }
+.mark { width: 22.5%; aspect-ratio: 1; background: var(--paper); mask: center/contain no-repeat url(/brand/mark-ink.svg); }
+.screen { position: absolute; inset: 0; display: flex; align-items: end; justify-content: space-between; padding: clamp(18px,3vw,46px); background: linear-gradient(0deg,#191918 0%,#191918e6 12%,transparent 30%); }
+.screen span { display: inline-flex; align-items: center; gap: 12px; }
+.screen span:first-child { font-size: clamp(20px,2.3vw,38px); font-weight: 500; letter-spacing: -.04em; }
+.screen span:last-child { border-radius: 5px; background: var(--paper); color: var(--graphite); padding: 14px 20px; font-weight: 550; }
+.screen small { font: 500 13px var(--mono); }
+.screen:hover span:last-child { background: var(--signal); }
+.teaser .screen:focus-visible { outline-offset: -4px; }
+.motion { z-index: 1; position: absolute; top: 15px; right: 15px; background: #191918df; border: 1px solid #ffffff50; border-radius: 50%; display: grid; place-items: center; width: 40px; height: 40px; }
+@media(max-width:1050px){.teaser{width:90%;aspect-ratio:2.3}}
+@media(max-width:650px){
+  .teaser { aspect-ratio: 1.15; }
+  .teaser canvas { width: 155%; max-width: none; top: 43%; }
+  .mark { width: 34.875%; top: 43%; }
+  .screen { justify-content: center; background: linear-gradient(180deg, #191918 0%, #191918ee 12%, transparent 27%, transparent 70%, #191918 100%); }
+  .screen span:first-child { position: absolute; top: 19px; left: 16px; font-size: 15px; }
+  .screen span:last-child { font-size: 14px; padding: 10px 15px; }
+  .motion { top: 9px; right: 9px; }
+}

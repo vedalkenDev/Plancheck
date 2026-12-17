@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUpRight, ArrowRight, Plus, LockKeyhole } from "lucide-r
 import { ThemeToggle } from "@/components/theme-toggle";
 import { BrandLockup } from "@/components/brand";
 import { DrawingPreview } from "./drawing-preview";
+import { FilmPlayer, FilmTrigger } from "./film-player";
 import { PavilionMotion } from "./pavilion-motion";
 import { RevisionExample } from "./revision-example";
 import styles from "./landing.module.css";
@@ -37,20 +38,24 @@ export default function Home() {
         </nav>
       </header>
       <main>
-        <section className={`${styles.wrap} ${styles.hero}`}>
-          <div>
-            <p className={styles.label}>For South African architects</p>
-            <h1>Catch drawing issues before submission.</h1>
-          </div>
-          <div>
-            <p className={styles.lead}>Review your PDF against selected SANS 10400 requirements. Find missing dimensions and conflicting notes before your plans go to council.</p>
-            <div className={styles.actions}>
-              <Join />
-              <a href="#demo">Try the demo <ArrowDown size={17} aria-hidden /></a>
+        <FilmPlayer>
+          <section className={`${styles.wrap} ${styles.hero}`}>
+            <div>
+              <p className={styles.label}>For South African architects</p>
+              <h1>Catch drawing issues before submission.</h1>
             </div>
-          </div>
-        </section>
-        <DrawingPreview />
+            <div>
+              <p className={styles.lead}>Review your PDF against selected SANS 10400 requirements. Find missing dimensions and conflicting notes before your plans go to council.</p>
+              <div className={styles.actions}>
+                <Join />
+                <a href="#demo">Try the demo <ArrowDown size={17} aria-hidden /></a>
+                <FilmTrigger />
+              </div>
+            </div>
+          </section>
+          <DrawingPreview />
+          <FilmTrigger teaser />
+        </FilmPlayer>
         <section className={styles.band} id="workflow">
           <div className={styles.wrap}>
             <div className={styles.row}>
