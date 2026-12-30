@@ -7,6 +7,27 @@ export type StairReading = {
   goingMm?: number;
 };
 
+export function plausibleStairMm(mm: number) {
+  return Number.isFinite(mm) && mm >= 80 && mm <= 400;
+}
+
+export function stairAssessment(riserMm: number, goingMm: number) {
+  const cuts: string[] = [];
+  if (riserMm > MAX_RISER_MM) {
+    cuts.push(`reduce the riser from ${riserMm} mm to ${MAX_RISER_MM} mm`);
+  }
+  if (goingMm < MIN_GOING_MM) {
+    cuts.push(
+      `increase the going from ${goingMm} mm to ${MIN_GOING_MM} mm`,
+    );
+  }
+  return {
+    status: cuts.length ? "fail" as const : "pass" as const,
+    detail: `${riserMm} mm riser, ${goingMm} mm going`,
+    cuts,
+  };
+}
+
 const TOKEN =
   /(\d+(?:\.\d+)?)\s*(mm|m)\b|(risers?|goings?|treads?)/gi;
 
@@ -82,7 +103,7 @@ function toMm(value: number, unit: string) {
     return undefined;
   }
   const mm = unit.toLowerCase() === "m" ? value * 1000 : value;
-  if (mm < 80 || mm > 400) {
+  if (!plausibleStairMm(mm)) {
     return undefined;
   }
   return Math.round(mm);

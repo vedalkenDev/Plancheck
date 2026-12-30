@@ -1,4 +1,4 @@
-import { findWindowTypes, parseWindowUnits } from "@/lib/sans/fenestration";
+import { findWindowTypes, MAX_OPENING_M, parseWindowUnits } from "@/lib/sans/fenestration";
 
 export type WindowPane = {
   type: string;
@@ -165,7 +165,7 @@ function toMetres(
     named === "m" ||
     (named !== "mm" && value <= 20 && (other <= 20 || otherUnit?.toLowerCase() === "m"));
   const asM = named === "mm" || !metres ? value / 1000 : value;
-  if (asM < 0.15 || asM > 4.5) {
+  if (asM < 0.15 || asM > MAX_OPENING_M) {
     return null;
   }
   return asM;

@@ -1,5 +1,5 @@
 import type { DrawingExtract, GeomEntity, Point } from "@/lib/pdf/types";
-import { parseWindowUnits, type WindowUnit } from "@/lib/sans/fenestration";
+import { parseWindowUnits, plausibleWindowMetres, type WindowUnit } from "@/lib/sans/fenestration";
 import { MAX_RISER_MM, MIN_GOING_MM, readStairs, type StairReading } from "@/lib/sans/stairs";
 
 /** PDF user space → millimetres on the plotted sheet. */
@@ -229,12 +229,17 @@ function stairsFromSheet(
   return { ...labeled, source: "label" };
 }
 
+// A larger number beside a plan tag may be a folding door, a room or a wall run. Leave the
+// type unsized so the audit asks, rather than guess or fall through to a smaller number.
+const MAX_NEARBY_MM = 4500;
+
 function windowsFromSheet(texts: SheetText[], dims: SheetDim[], blob: string): WindowUnit[] {
   const printed = parseWindowUnits(blob);
   if (printed.length) {
     return printed;
   }
   const units: WindowUnit[] = [];
+  const unclear = new Set<string>();
   const tags = texts.filter((text) => /\bW\d{1,2}\b/i.test(text.value));
   for (const tag of tags) {
     const match = tag.value.match(/\bW(\d{1,2})\b/i);
@@ -246,6 +251,10 @@ function windowsFromSheet(texts: SheetText[], dims: SheetDim[], blob: string): W
       .filter((dim) => dim.pairMm && isOpeningSize(dim.mm, dim.pairMm) && dist(dim, tag) < 150)
       .sort((a, b) => dist(a, tag) - dist(b, tag))[0];
     if (pair?.pairMm) {
+      if (Math.max(pair.mm, pair.pairMm) > MAX_NEARBY_MM) {
+        unclear.add(type);
+        continue;
+      }
       units.push({
         type,
         widthM: round2(pair.mm / 1000),
@@ -257,8 +266,12 @@ function windowsFromSheet(texts: SheetText[], dims: SheetDim[], blob: string): W
       continue;
     }
     const singles = dims
-      .filter((dim) => !dim.pairMm && dim.mm >= 300 && dim.mm <= 4500 && dist(dim, tag) < 150)
+      .filter((dim) => !dim.pairMm && plausibleWindowMetres(dim.mm / 1000) && dist(dim, tag) < 150)
       .sort((a, b) => dist(a, tag) - dist(b, tag));
+    if (singles.slice(0, 2).some((dim) => dim.mm > MAX_NEARBY_MM)) {
+      unclear.add(type);
+      continue;
+    }
     if (singles.length >= 2) {
       units.push({
         type,
@@ -270,7 +283,7 @@ function windowsFromSheet(texts: SheetText[], dims: SheetDim[], blob: string): W
       });
     }
   }
-  return uniqueWindowUnits(units);
+  return uniqueWindowUnits(units.filter((unit) => !unclear.has(unit.type)));
 }
 
 function goingFromPlot(geometry: GeomEntity[], scale: SheetScale) {
@@ -377,7 +390,7 @@ function toMm(value: number, unit: string | undefined) {
 }
 
 function isOpeningSize(width: number, height: number) {
-  return width >= 300 && width <= 4500 && height >= 300 && height <= 4500;
+  return plausibleWindowMetres(width / 1000) && plausibleWindowMetres(height / 1000);
 }
 
 function uniqueDims(dims: SheetDim[]) {

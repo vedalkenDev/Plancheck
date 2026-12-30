@@ -9,15 +9,22 @@
     "lint": "eslint",
     "test": "tsx --test \"src/**/*.test.ts\"",
     "test:browser": "node scripts/review-smoke.mjs",
-    "benchmark:pdf": "tsx scripts/benchmark-pdf.ts"
+    "benchmark:pdf": "tsx scripts/benchmark-pdf.ts",
+    "mcp": "tsx src/mcp/server.ts",
+    "mcp:build": "esbuild src/mcp/server.ts --bundle --platform=node --target=node22 --format=cjs --outfile=build/plancheck-mcp.cjs",
+    "pretest": "npm run mcp:build",
+    "mcp:key": "node scripts/mcp-key.mjs",
+    "test:mcp:http": "tsx --test scripts/mcp-http.test.ts"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.30.0",
     "@napi-rs/canvas": "^1.1.0",
     "@pdf-lib/fontkit": "^1.1.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.117.2",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.2.6",
+    "decimal.js-light": "^2.5.1",
     "geist": "^1.10.0",
     "lucide-react": "^1.45.0",
     "next": "16.3.4",
@@ -29,9 +36,11 @@
     "shadcn": "^4.21.0",
     "tesseract.js": "^7.0.0",
     "tw-animate-css": "^1.4.0",
-    "unpdf": "^1.9.1"
+    "unpdf": "^1.9.1",
+    "zod": "^4.5.4"
   },
   "devDependencies": {
+    "@seriousme/openapi-schema-validator": "^2.12.0",
     "@tailwindcss/postcss": "^4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",

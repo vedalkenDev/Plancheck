@@ -1,3 +1,34 @@
+import Decimal from "decimal.js-light";
+
+export const MAX_GLAZING_PERCENT = 15;
+
+// Keep decimal dimensions exact through multiplication and summation, even at the limit.
+const Area = Decimal.clone({ precision: 48 });
+
+/** Folding doors and window walls run well past ordinary windows. Longer is a typo or wrong unit. */
+export const MAX_OPENING_M = 20;
+
+export function plausibleWindowMetres(m: number) {
+  return Number.isFinite(m) && m >= 0.3 && m <= MAX_OPENING_M;
+}
+
+export function windowArea(widthM: number, heightM: number, qty: number) {
+  return new Area(widthM).times(heightM).times(qty);
+}
+
+export function glazingPercent(glazedM2: Decimal | number, floorM2: number) {
+  return new Area(glazedM2).times(100).div(floorM2);
+}
+
+export function glazingAssessment(percent: Decimal | number, floorM2?: number) {
+  const excess = new Area(percent).minus(MAX_GLAZING_PERCENT);
+  const over = excess.gt(0);
+  return {
+    status: over ? "fail" as const : "pass" as const,
+    cutM2: over && floorM2 ? excess.times(floorM2).div(100).toNumber() : 0,
+  };
+}
+
 export type WindowUnit = {
   type: string;
   widthM: number;
@@ -126,20 +157,22 @@ export function findWindowTypes(blob: string) {
 
 export function describeCut(row: StoreyFenestration) {
   const percent = row.measuredPercent ?? row.printedPercent;
-  if (!row.floorM2 || percent === undefined || percent <= 15) {
+  if (!row.floorM2 || percent === undefined) {
     return "";
   }
-  const cut = ((percent - 15) / 100) * row.floorM2;
+  const { cutM2: cut } = glazingAssessment(percent, row.floorM2);
+  if (!cut) return "";
   return `${cut.toFixed(2)} m² (${row.storey})`;
 }
 
 export function suggestGlazingCuts(row: StoreyFenestration, units: WindowUnit[]) {
   const percent = row.measuredPercent ?? row.printedPercent;
-  if (!row.floorM2 || percent === undefined || percent <= 15) {
+  if (!row.floorM2 || percent === undefined) {
     return "";
   }
 
-  const excess = ((percent - 15) / 100) * row.floorM2;
+  const { cutM2: excess } = glazingAssessment(percent, row.floorM2);
+  if (!excess) return "";
   const pool = units
     .filter((unit) => (unit.storey ?? row.storey) === row.storey)
     .map((unit) => ({ ...unit, left: unit.qty }));
@@ -235,7 +268,7 @@ function mergeStoreys(blob: string, units: WindowUnit[]): StoreyFenestration[] {
     item.glazedM2 = round2(glazedM2);
     item.floorM2 = item.floorM2 ?? matchFloor(blob, storey);
     if (item.floorM2) {
-      item.measuredPercent = round1((glazedM2 / item.floorM2) * 100);
+      item.measuredPercent = round1(glazingPercent(glazedM2, item.floorM2).toNumber());
     }
   }
 
@@ -323,7 +356,7 @@ function toMetres(
   const named = unit?.toLowerCase();
   const metres = named === "m" || (named !== "mm" && value <= 20 && (other <= 20 || otherUnit?.toLowerCase() === "m"));
   const asM = named === "mm" || !metres ? value / 1000 : value;
-  if (asM < 0.3 || asM > 4.5) {
+  if (!plausibleWindowMetres(asM)) {
     return null;
   }
   return asM;
@@ -347,7 +380,7 @@ function storeyIn(line: string) {
 }
 
 function unitArea(unit: WindowUnit) {
-  return unit.widthM * unit.heightM * unit.qty;
+  return windowArea(unit.widthM, unit.heightM, unit.qty).toNumber();
 }
 
 function uniqueUnits(units: WindowUnit[]) {
