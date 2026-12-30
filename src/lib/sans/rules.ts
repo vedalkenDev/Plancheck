@@ -1,3 +1,4 @@
+import { CLAUSE, type CheckId } from "./clauses";
 import { drawingNote, parkingCheck, scheduleInDoubt } from "./drawing-notes";
 import { conflictingWindows, storeyObservations, windowObservations } from "./observations";
 import { evidenceIndex, sourceOf } from "@/lib/pdf/evidence";
@@ -5,6 +6,8 @@ import type { CheckEvidence, Observation, CheckHow, FailedCheck, PassedCheck, Re
 import type { DrawingExtract, DrawingSheet } from "@/lib/pdf/types";
 import {
   describeCut,
+  glazingAssessment,
+  MAX_GLAZING_PERCENT,
   floorAreas,
   findWindowTypes,
   type FenestrationReading,
@@ -12,7 +15,7 @@ import {
   type StoreyFenestration,
 } from "@/lib/sans/fenestration";
 import { needsFirePartT, occupancyFromText } from "@/lib/sans/occupancy";
-import { MAX_RISER_MM, MIN_GOING_MM, readStairNotes } from "@/lib/sans/stairs";
+import { MAX_RISER_MM, MIN_GOING_MM, readStairNotes, stairAssessment } from "@/lib/sans/stairs";
 import type { SheetMeasure } from "@/lib/sans/sheet";
 import {
   describePanes,
@@ -57,32 +60,10 @@ export type RuleResult =
     };
 
 type Rule = {
-  id: string;
+  id: CheckId;
   part: string;
   check: string;
   run: (ctx: AuditContext) => RuleResult;
-};
-
-/** Drawing-rule index. Not the book. */
-const CLAUSE: Record<string, string> = {
-  "readable-text": "SANS 10400-A",
-  occupancy: "SANS 10400-A",
-  address: "Application",
-  titleblocks: "SANS 10400-A",
-  "xa-fenestration": "SANS 10400-XA 4.4.4",
-  "window-schedule": "SANS 10400-N / A7",
-  "part-r": "SANS 10400-R",
-  "part-m": "SANS 10400-M",
-  "part-d": "SANS 10400-D",
-  "part-k": "SANS 10400-K",
-  "part-s": "SANS 10400-S",
-  "part-t": "SANS 10400-T",
-  "part-o": "SANS 10400-XA",
-  parking: "Zoning scheme",
-  coverage: "Zoning scheme",
-  "site-area": "SANS 10400-A",
-  signatures: "Form 1 / A19",
-  "eng-packs": "Form 1 / A19",
 };
 
 export const SANS_RULES: Rule[] = [
@@ -566,17 +547,8 @@ function checkStair(
   hasStair: boolean,
 ): Exclude<RuleResult, { status: "skip" }> {
   if (stairs.riserMm !== undefined && stairs.goingMm !== undefined) {
-    const detail = `${stairs.riserMm} mm riser, ${stairs.goingMm} mm going`;
-    const cuts: string[] = [];
-    if (stairs.riserMm > MAX_RISER_MM) {
-      cuts.push(`reduce the riser from ${stairs.riserMm} mm to ${MAX_RISER_MM} mm`);
-    }
-    if (stairs.goingMm < MIN_GOING_MM) {
-      cuts.push(
-        `increase the going from ${stairs.goingMm} mm to ${MIN_GOING_MM} mm`,
-      );
-    }
-    if (!cuts.length) {
+    const { detail, status, cuts } = stairAssessment(stairs.riserMm, stairs.goingMm);
+    if (status === "pass") {
       return { status: "pass", detail, how: "measured" };
     }
     return {
@@ -655,7 +627,7 @@ function xaFenestration(ctx: AuditContext): RuleResult {
       observations,
     };
   }
-  const over = storeys.filter((row) => (effectivePercent(row) ?? 0) > 15);
+  const over = storeys.filter((row) => glazingAssessment(effectivePercent(row) ?? 0).status === "fail");
   const mismatched = storeys.filter(printedDisagrees);
 
   if (over.length) {
@@ -679,7 +651,7 @@ function xaFenestration(ctx: AuditContext): RuleResult {
       : "";
     return {
       status: "fail",
-      detail: `${listing} exceed 15%. SANS 204 required.${measuredNote}`,
+      detail: `${listing} exceed ${MAX_GLAZING_PERCENT}%. SANS 204 required.${measuredNote}`,
       adjust: xaAdjust(cuts, reading.measured, mismatched.length > 0),
       how: reading.measured ? "measured" : undefined,
       evidence,
@@ -705,7 +677,7 @@ function xaFenestration(ctx: AuditContext): RuleResult {
       status: "fail",
       detail: "Fenestration % missing",
       adjust:
-        "Complete XA 4.4.4 with fenestration percentages per storey (glazed area ÷ nett floor). If a storey is over 15%, SANS 204 is required.",
+        `Complete XA 4.4.4 with fenestration percentages per storey (glazed area ÷ nett floor). If a storey is over ${MAX_GLAZING_PERCENT}%, SANS 204 is required.`,
       evidence,
       observations,
     };
@@ -716,7 +688,7 @@ function xaFenestration(ctx: AuditContext): RuleResult {
       status: "fail",
       detail: "Not found on the drawing",
       adjust:
-        "Add fenestration percentages per storey on the XA sheet. If they exceed 15% of nett floor, SANS 204 is required.",
+        `Add fenestration percentages per storey on the XA sheet. If they exceed ${MAX_GLAZING_PERCENT}% of nett floor, SANS 204 is required.`,
     };
   }
 
@@ -725,7 +697,7 @@ function xaFenestration(ctx: AuditContext): RuleResult {
       status: "fail",
       detail: "XA marked not required using a 20% threshold",
       adjust:
-        "Use 15% of nett floor per storey. Over 15% is SANS 204 — never “under 20% so XA not required.”",
+        `Use ${MAX_GLAZING_PERCENT}% of nett floor per storey. Over ${MAX_GLAZING_PERCENT}% is SANS 204 — never “under 20% so XA not required.”`,
       evidence,
       observations,
     };
@@ -738,7 +710,7 @@ function xaFenestration(ctx: AuditContext): RuleResult {
           .filter((row) => effectivePercent(row) !== undefined)
           .map((row) => `${row.storey} ${showPercent(row)}%`)
           .join(", ")}${reading.measured ? " measured from the window schedule" : ""}`
-      : "Noted on the drawing (≤15% path)",
+      : `Noted on the drawing (≤${MAX_GLAZING_PERCENT}% path)`,
     how: reading.measured ? "measured" : undefined,
     evidence,
     observations,
@@ -771,8 +743,8 @@ function measuredList(rows: StoreyFenestration[]) {
 
 function xaAdjust(cuts: string[], measured: boolean, mismatched: boolean) {
   const action = cuts.length
-    ? `Apply SANS 204, or ${measured && cuts.some((cut) => cut.includes("×")) ? `remove ${cuts.join(" and ")}` : `cut about ${cuts.join(" and ")} of glazing`} to get each storey to 15% of nett floor.`
-    : "Apply SANS 204, or reduce glazed area to 15% of nett floor per storey.";
+    ? `Apply SANS 204, or ${measured && cuts.some((cut) => cut.includes("×")) ? `remove ${cuts.join(" and ")}` : `cut about ${cuts.join(" and ")} of glazing`} to get each storey to ${MAX_GLAZING_PERCENT}% of nett floor.`
+    : `Apply SANS 204, or reduce glazed area to ${MAX_GLAZING_PERCENT}% of nett floor per storey.`;
   const extra = mismatched
     ? " Correct the XA notes to the measured percentages."
     : measured
